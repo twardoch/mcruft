@@ -1017,17 +1017,21 @@
 <li>I did not round-trip any of these; fidelity is whatever the docs claim.</li>
 </ul>
 <h2 id="cli-surface-cli">CLI surface [CLI]<a class="headerlink" href="#cli-surface-cli" title="Permanent link">&para;</a></h2>
-<p><code>vectorcraft-cli</code> subcommands: <code>mcp</code>, <code>run</code>, <code>commands</code>, <code>convert</code>, <code>info</code>, <code>bench</code>, <code>perf</code>.
-- <code>run [--in FILE] [--cmd ID [--params JSON] | --commands FILE|-]... [--export FILE]... [--scale N]</code>: headless batch; steps in order; one JSON line per step on stdout (<code>{"command":..,"result":..,"step":"cmd"}</code>, <code>{"result":{bytes,format,path,warnings},"step":"export"}</code>). <code>--commands</code> accepts a JSON array or JSON Lines of <code>{"command"|"id", "params"}</code> (max 100000 steps). Failure: stderr <code>vectorcraft-cli: step N (id): unknown command ...</code>, exit 1 (verified).
-- <code>convert IN OUT [--scale N] [--artboard I | --range R] [--outline-text] [--decimals N] [--replace-lossy] [--editing-data] [--ai-version 7|pdf] [--hidden-objects ..] [--transparent-images ..]</code>; refuses OUT==IN when reading dropped content unless <code>--replace-lossy</code>. Output carries <code>warnings</code> and <code>importWarnings</code>.
-- <code>info FILE</code> prints JSON (import warnings, colour mode, units, artboards, object counts, fonts).
-- <code>commands</code> prints the catalogue as JSON.</p>
+<p><code>vectorcraft-cli</code> subcommands: <code>mcp</code>, <code>run</code>, <code>commands</code>, <code>convert</code>, <code>info</code>, <code>bench</code>, <code>perf</code>.</p>
+<ul>
+<li><code>run [--in FILE] [--cmd ID [--params JSON] | --commands FILE|-]... [--export FILE]... [--scale N]</code>: headless batch; steps in order; one JSON line per step on stdout (<code>{"command":..,"result":..,"step":"cmd"}</code>, <code>{"result":{bytes,format,path,warnings},"step":"export"}</code>). <code>--commands</code> accepts a JSON array or JSON Lines of <code>{"command"|"id", "params"}</code> (max 100000 steps). Failure: stderr <code>vectorcraft-cli: step N (id): unknown command ...</code>, exit 1 (verified).</li>
+<li><code>convert IN OUT [--scale N] [--artboard I | --range R] [--outline-text] [--decimals N] [--replace-lossy] [--editing-data] [--ai-version 7|pdf] [--hidden-objects ..] [--transparent-images ..]</code>; refuses OUT==IN when reading dropped content unless <code>--replace-lossy</code>. Output carries <code>warnings</code> and <code>importWarnings</code>.</li>
+<li><code>info FILE</code> prints JSON (import warnings, colour mode, units, artboards, object counts, fonts).</li>
+<li><code>commands</code> prints the catalogue as JSON.</li>
+</ul>
 <h2 id="command-catalogue-cli-commands-counted">Command catalogue [CLI <code>commands</code>, counted]<a class="headerlink" href="#command-catalogue-cli-commands-counted" title="Permanent link">&para;</a></h2>
-<p>802 commands. Largest groups: object 141, select 50, path 33, document 32, edit 30, text 29, file 28, layer 26, perspective 25, swatch 23, type 23, paint 22. Key ids:
-- Open/save: <code>file.new</code>, <code>file.open {path}</code>, <code>file.save</code>, <code>file.saveAs</code>, <code>file.saveCopy</code>, <code>file.close</code>, <code>file.package</code>.
-- Export: <code>document.export {path, format, artboard|artboards|range, selectedOnly, ppi|scale, background}</code>, <code>document.exportPdf {preset, standard: none|pdfA2b|pdfX1a|pdfX3|pdfX4, compatibility, advanced.outlineText, ...}</code>, <code>document.exportForScreens</code>, <code>document.exportEps</code>, <code>document.exportDxf</code>.
-- Artboards (the page concept): <code>artboard.new {x,y,width,height,name}</code>, <code>artboard.delete {index|indices}</code>, <code>artboard.duplicate</code>, <code>artboard.reorder {index,to}</code>, <code>artboard.setProps</code>, <code>artboard.move</code>, <code>artboard.fitToArt</code>, <code>artboard.rearrange</code>.
-- Place: <code>file.place {path|dataBase64, link, at, rect, replace, page, crop, textAs}</code> (images, PDF/.ai pages, .txt as area type).</p>
+<p>802 commands. Largest groups: object 141, select 50, path 33, document 32, edit 30, text 29, file 28, layer 26, perspective 25, swatch 23, type 23, paint 22. Key ids:</p>
+<ul>
+<li>Open/save: <code>file.new</code>, <code>file.open {path}</code>, <code>file.save</code>, <code>file.saveAs</code>, <code>file.saveCopy</code>, <code>file.close</code>, <code>file.package</code>.</li>
+<li>Export: <code>document.export {path, format, artboard|artboards|range, selectedOnly, ppi|scale, background}</code>, <code>document.exportPdf {preset, standard: none|pdfA2b|pdfX1a|pdfX3|pdfX4, compatibility, advanced.outlineText, ...}</code>, <code>document.exportForScreens</code>, <code>document.exportEps</code>, <code>document.exportDxf</code>.</li>
+<li>Artboards (the page concept): <code>artboard.new {x,y,width,height,name}</code>, <code>artboard.delete {index|indices}</code>, <code>artboard.duplicate</code>, <code>artboard.reorder {index,to}</code>, <code>artboard.setProps</code>, <code>artboard.move</code>, <code>artboard.fitToArt</code>, <code>artboard.rearrange</code>.</li>
+<li>Place: <code>file.place {path|dataBase64, link, at, rect, replace, page, crop, textAs}</code> (images, PDF/.ai pages, .txt as area type).</li>
+</ul>
 <h2 id="mcp-surface-mcp">MCP surface [MCP]<a class="headerlink" href="#mcp-surface-mcp" title="Permanent link">&para;</a></h2>
 <p><code>vectorcraft-cli mcp --headless</code> (server name <code>vectorcraft</code>, 0.16.0), 32 tools: generic <code>command_list/command_run/command_batch</code> (aliases <code>list_commands/run_command</code>), <code>doc_inspect</code>/<code>inspect_document</code>, <code>render_preview</code>, <code>open_file</code>, <code>save_file</code>, <code>export</code>, <code>add_text</code>, <code>draw_path</code>, <code>draw_shape</code>, <code>set_paint</code>, <code>transform</code>, <code>pathfinder</code>, <code>apply_effect</code>, <code>create_graph</code>, <code>text_wrap</code>, <code>undo/redo</code>, plus GUI-driving tools (<code>pointer_gesture</code>, <code>press_key</code>, <code>type_text</code>, <code>invoke_menu</code>, <code>open_panel</code>, <code>select_tool</code>, <code>screenshot</code>, <code>ui_inspect</code>, <code>ui_screenshot</code>, <code>inspect_ui</code>). Resources: <code>vectorcraft://object/{id}</code>, <code>/command/{id}</code>, <code>/effect/{id}</code>, <code>/swatch/{name}</code>. Without <code>--headless</code> it first tries a running GUI on 127.0.0.1:7979. <code>--automation-read-root/--automation-write-root</code> confine file access and imply headless.</p>
 <h2 id="rust-crates-24-in-crates-plus-3-apps">Rust crates (24 in <code>crates/</code>, plus 3 apps)<a class="headerlink" href="#rust-crates-24-in-crates-plus-3-apps" title="Permanent link">&para;</a></h2>
@@ -1157,7 +1161,7 @@
 </tr>
 <tr>
 <td>export PNG / SVG</td>
-<td><code>document.export {format:png|svg, artboard, ppi|scale}</code>; one file per artboard for SVG/raster</td>
+<td>`document.export {format:png</td>
 </tr>
 <tr>
 <td>import PDF</td>
@@ -1165,7 +1169,7 @@
 </tr>
 <tr>
 <td>place image</td>
-<td><code>file.place {path, at|rect, link}</code></td>
+<td>`file.place {path, at</td>
 </tr>
 <tr>
 <td>text frame edit</td>

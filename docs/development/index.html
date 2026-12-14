@@ -1027,8 +1027,7 @@ Pull requests build without publishing. Generated output is not the editing sour
 tag and push. <code>./publish.sh [vX.Y.Z]</code> dispatches the release workflow, which creates the tag.
 Either tag runs <code>.github/workflows/release.yml</code>: gates, build, GitHub release, then PyPI
 through trusted publishing (OIDC, no token).</p>
-<p>The <code>-bin</code> and native wheels are built locally (macOS arm64). <code>./publish-binary.sh &lt;package&gt;
-[version]</code> builds one, attaches it to a draft GitHub release and dispatches
+<p>The <code>-bin</code> and native wheels are built locally (macOS arm64). <code>./publish-binary.sh &lt;package&gt; [version]</code> builds one, attaches it to a draft GitHub release and dispatches
 <code>.github/workflows/binaries.yml</code>, which uploads it to PyPI and deletes the draft. Drafts
 create no Git tag, so hatch-vcs versions stay clean.</p>
 <p>To release all twelve distributions, prepare the five licensed CLI bundles using
@@ -1037,8 +1036,20 @@ arm64. Package versions can differ from the embedded upstream CLI version, recor
 NOTICE. Preserve upstream licence files with <code>--license-dir</code>. Inspect metadata, hashes
 and an isolated install before publication. Never overwrite a published version's bytes.</p>
 <p><code>tools/resume_publish.py</code> previews hash-checked recovery for the six core/engine packages;
-it does not build native or CLI artifacts. Stop on a registry rate limit and preserve
+it does not build native or CLI artifacts. Local previews remain credential-free.
+<code>--publish</code> now requires GitHub Actions OIDC and <code>uv publish --trusted-publishing always</code>;
+permanent-token fallback is disabled. Stop on a registry rate limit and preserve
 exact artifacts for a later attempt.</p>
+<p>Register every distribution on its PyPI Publishing page (new projects use
+<a href="https://pypi.org/manage/account/publishing/">account publishing</a>). Owner <code>twardoch</code>,
+repository <code>mcruft</code>, environment <code>pypi</code>: use workflow <code>release.yml</code> for the six
+core/adapter packages and <code>binaries.yml</code> for the five <code>-bin</code> packages and
+<code>mcruft-pdfcraft-native</code>. Workflow filenames and environment must match exactly.
+Account-side registrations require an authenticated PyPI session; workflow code alone
+does not register them. An authenticated audit on 2026-11-18 verified all twelve
+active publishers match these repository, workflow and environment fields.
+No registration changes were needed. All four lifecycle scripts support <code>--help</code>
+and <code>--dry-run</code>.</p>
 <p>See <a href="../workflow/">agent workflow</a> and the repository's <code>AGENTS.md</code> for contribution rules.</p>
 
 
