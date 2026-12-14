@@ -9,20 +9,20 @@ photocraft-cli 0.15.1, pdfcraft-cli 0.13.0, designcraft-cli 0.12.0 (macOS). Inpu
 example SVG, a pydoccraft PPTX fixture, a PNG logo, DesignCraft's built-in `--sample`. "ok" = exit 0
 and a non-empty output. Visual fidelity was not scored except where noted.
 
-| Route | Command | Result |
-|---|---|---|
-| svg → pdf | `vectorcraft-cli convert in.svg out.pdf` | ok |
-| svg → png / ai / .vectorcraft | `vectorcraft-cli convert` | ok |
-| pdf → svg (editable vector import) | `vectorcraft-cli convert in.pdf out.svg` | ok (text stays `<text>`) |
-| pdf → psd | `vectorcraft-cli convert in.pdf out.psd` | ok |
-| pptx → pdf / png / md / .deckcraft | `deckcraft-cli convert` | ok |
-| .deckcraft → pptx | `deckcraft-cli convert` | ok |
-| png → psd, psd → .pcraft / png, png → pdf | `photocraft-cli convert` | ok |
-| svg → png (rasterise) | `photocraft-cli convert` | ok |
-| pdf page → png | `pdfcraft-cli render in.pdf --page 1 --out p.png` | ok |
-| sample → idml / pdf / png / .designcraft | `designcraft-cli run --sample --export out.ext` | ok |
-| idml → pptx | `designcraft-cli run --in in.idml --export out.pptx` | ok |
-| pptx (from DesignCraft) → pdf | `deckcraft-cli convert` | ok |
+| Route                                     | Command                                              | Result                   |
+| ----------------------------------------- | ---------------------------------------------------- | ------------------------ |
+| svg → pdf                                 | `vectorcraft-cli convert in.svg out.pdf`             | ok                       |
+| svg → png / ai / .vectorcraft             | `vectorcraft-cli convert`                            | ok                       |
+| pdf → svg (editable vector import)        | `vectorcraft-cli convert in.pdf out.svg`             | ok (text stays `<text>`) |
+| pdf → psd                                 | `vectorcraft-cli convert in.pdf out.psd`             | ok                       |
+| pptx → pdf / png / md / .deckcraft        | `deckcraft-cli convert`                              | ok                       |
+| .deckcraft → pptx                         | `deckcraft-cli convert`                              | ok                       |
+| png → psd, psd → .pcraft / png, png → pdf | `photocraft-cli convert`                             | ok                       |
+| svg → png (rasterise)                     | `photocraft-cli convert`                             | ok                       |
+| pdf page → png                            | `pdfcraft-cli render in.pdf --page 1 --out p.png`    | ok                       |
+| sample → idml / pdf / png / .designcraft  | `designcraft-cli run --sample --export out.ext`      | ok                       |
+| idml → pptx                               | `designcraft-cli run --in in.idml --export out.pptx` | ok                       |
+| pptx (from DesignCraft) → pdf             | `deckcraft-cli convert`                              | ok                       |
 
 ## Outlined fonts (the important finding)
 

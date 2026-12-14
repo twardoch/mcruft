@@ -39,4 +39,7 @@ version-file = "src/mcruft_deckcraft/__version__.py"
 
 [tool.uv]
 # Rebuild editable installs when git state changes, so hatch-vcs metadata stays current.
-cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { git = { commit = true, tags = true } },
+]

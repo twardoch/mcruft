@@ -65,7 +65,9 @@ def test_publish_calls_uv_once_without_automatic_retries(tool, artifacts, monkey
     monkeypatch.setattr(tool, "remote_files", lambda name, version: {})
     calls = []
     monkeypatch.setenv("PYPI_TOKEN", "test-token")
-    monkeypatch.delenv("UV_PUBLISH_TOKEN", raising=False)
+    monkeypatch.setenv("UV_PUBLISH_TOKEN", "test-token")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.invalid")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc-test-token")
 
     def run(command, **kwargs):
         calls.append((command, kwargs))
@@ -78,7 +80,9 @@ def test_publish_calls_uv_once_without_automatic_retries(tool, artifacts, monkey
     assert "--check-url" in command and "--no-config" in command
     assert "test-token" not in command
     assert options["env"]["UV_HTTP_RETRIES"] == "0"
-    assert options["env"]["UV_PUBLISH_TOKEN"] == "test-token"
+    assert "UV_PUBLISH_TOKEN" not in options["env"]
+    assert "PYPI_TOKEN" not in options["env"]
+    assert command[command.index("--trusted-publishing") + 1] == "always"
 
 
 def test_preview_never_uploads_or_requires_credentials(tool, artifacts, tmp_path, monkeypatch):
@@ -113,6 +117,8 @@ def test_remote_files_reads_pypi_digest(tool, monkeypatch):
 def test_publish_refuses_changed_artifacts(tool, artifacts, monkeypatch):
     monkeypatch.setattr(tool, "remote_files", lambda name, version: {})
     monkeypatch.setenv("UV_PUBLISH_TOKEN", "test-token")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.invalid")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc-test-token")
     report = tool.plan(artifacts, "0.1.2")
     (artifacts / report["files"][0]["filename"]).write_bytes(b"changed")
     monkeypatch.setattr(tool.subprocess, "run", lambda *a, **kw: pytest.fail("upload started"))
@@ -120,11 +126,12 @@ def test_publish_refuses_changed_artifacts(tool, artifacts, monkeypatch):
         tool.publish(report, artifacts)
 
 
-def test_publish_refuses_missing_credentials(tool, artifacts, monkeypatch):
+def test_publish_refuses_token_only_credentials(tool, artifacts, monkeypatch):
     monkeypatch.setattr(tool, "remote_files", lambda name, version: {})
-    monkeypatch.delenv("UV_PUBLISH_TOKEN", raising=False)
-    monkeypatch.delenv("PYPI_TOKEN", raising=False)
-    with pytest.raises(ValueError, match="Set UV_PUBLISH_TOKEN"):
+    monkeypatch.setenv("UV_PUBLISH_TOKEN", "test-token")
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="GitHub Actions OIDC"):
         tool.publish(tool.plan(artifacts, "0.1.2"), artifacts)
 
 

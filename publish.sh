@@ -11,12 +11,26 @@
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+source lib/guard.sh
+case "${1:-}" in
+  --help|-h) echo 'Usage: ./publish.sh [vX.Y.Z] [--dry-run] (dispatches release.yml; PyPI OIDC)'; exit 0 ;;
+  --dry-run) echo 'Would dispatch release.yml on the remote default branch for the next patch tag (PyPI Trusted Publishing).'; exit 0 ;;
+esac
+TAG=${1:-}
+if [[ $# -gt 2 || ( $# == 2 && "$2" != --dry-run ) || ( -n "$TAG" && ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ) ]]; then
+  echo 'Usage: ./publish.sh [vX.Y.Z] [--dry-run]' >&2
+  exit 1
+fi
+if [[ "${2:-}" == --dry-run ]]; then
+  echo "Would dispatch release.yml on the remote default branch for $TAG (PyPI Trusted Publishing)."
+  exit 0
+fi
+require_clean
 
 REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
 BRANCH="$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name)"
 git fetch -q --tags origin
 
-TAG="${1:-}"
 if [[ -z "$TAG" ]]; then
   last="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
   IFS=. read -r major minor patch <<<"${last#v}"

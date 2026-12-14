@@ -68,13 +68,13 @@ appearance as slide-sized pictures. See the
 
 ## Choose an engine
 
-| Adapter | Purpose |
-| --- | --- |
-| `mcruft-vectorcraft` | SVG/PDF/AI/vectorcraft conversion, text outlining |
-| `mcruft-deckcraft` | PPTX/deckcraft conversion, PDF/PNG slides, decks from images |
-| `mcruft-photocraft` | PNG/JPEG/PSD/pcraft conversion |
-| `mcruft-pdfcraft` | PDF rendering/extraction, optional native page operations |
-| `mcruft-designcraft` | IDML/designcraft exports (sample-based verification) |
+| Adapter              | Purpose                                                      |
+| -------------------- | ------------------------------------------------------------ |
+| `mcruft-vectorcraft` | SVG/PDF/AI/vectorcraft conversion, text outlining            |
+| `mcruft-deckcraft`   | PPTX/deckcraft conversion, PDF/PNG slides, decks from images |
+| `mcruft-photocraft`  | PNG/JPEG/PSD/pcraft conversion                               |
+| `mcruft-pdfcraft`    | PDF rendering/extraction, optional native page operations    |
+| `mcruft-designcraft` | IDML/designcraft exports (sample-based verification)         |
 
 Each adapter's `[bundled]` extra adds its `mcruft-<product>-bin` wheel. PdfCraft's
 `[native]` extra adds `mcruft-pdfcraft-native`. Every distribution exposes `[all]`.

@@ -31,7 +31,6 @@ perform no runtime downloads. On other platforms, install the adapter and supply
 a compatible CLI yourself.
 `mcruft-pdfcraft[native]` installs the optional macOS arm64 Rust binding.
 
-
 ## Use
 
 With `input.pdf` in the current directory and its parent directory writable:

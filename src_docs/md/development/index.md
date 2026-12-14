@@ -42,8 +42,7 @@ tag and push. `./publish.sh [vX.Y.Z]` dispatches the release workflow, which cre
 Either tag runs `.github/workflows/release.yml`: gates, build, GitHub release, then PyPI
 through trusted publishing (OIDC, no token).
 
-The `-bin` and native wheels are built locally (macOS arm64). `./publish-binary.sh <package>
-[version]` builds one, attaches it to a draft GitHub release and dispatches
+The `-bin` and native wheels are built locally (macOS arm64). `./publish-binary.sh <package> [version]` builds one, attaches it to a draft GitHub release and dispatches
 `.github/workflows/binaries.yml`, which uploads it to PyPI and deletes the draft. Drafts
 create no Git tag, so hatch-vcs versions stay clean.
 
@@ -54,7 +53,20 @@ NOTICE. Preserve upstream licence files with `--license-dir`. Inspect metadata, 
 and an isolated install before publication. Never overwrite a published version's bytes.
 
 `tools/resume_publish.py` previews hash-checked recovery for the six core/engine packages;
-it does not build native or CLI artifacts. Stop on a registry rate limit and preserve
+it does not build native or CLI artifacts. Local previews remain credential-free.
+`--publish` now requires GitHub Actions OIDC and `uv publish --trusted-publishing always`;
+permanent-token fallback is disabled. Stop on a registry rate limit and preserve
 exact artifacts for a later attempt.
+
+Register every distribution on its PyPI Publishing page (new projects use
+[account publishing](https://pypi.org/manage/account/publishing/)). Owner `twardoch`,
+repository `mcruft`, environment `pypi`: use workflow `release.yml` for the six
+core/adapter packages and `binaries.yml` for the five `-bin` packages and
+`mcruft-pdfcraft-native`. Workflow filenames and environment must match exactly.
+Account-side registrations require an authenticated PyPI session; workflow code alone
+does not register them. An authenticated audit on 2026-11-18 verified all twelve
+active publishers match these repository, workflow and environment fields.
+No registration changes were needed. All four lifecycle scripts support `--help`
+and `--dry-run`.
 
 See [agent workflow](../workflow.md) and the repository's `AGENTS.md` for contribution rules.

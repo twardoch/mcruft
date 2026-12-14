@@ -15,8 +15,12 @@ Issues = "https://github.com/twardoch/mcruft/issues"
 
 [project.optional-dependencies]
 all = [
-  "mcruft[mcp,libs]", "mcruft-vectorcraft[all]", "mcruft-deckcraft[all]",
-  "mcruft-photocraft[all]", "mcruft-pdfcraft[all]", "mcruft-designcraft[all]",
+  "mcruft[mcp,libs]",
+  "mcruft-vectorcraft[all]",
+  "mcruft-deckcraft[all]",
+  "mcruft-photocraft[all]",
+  "mcruft-pdfcraft[all]",
+  "mcruft-designcraft[all]",
 ]
 mcp = ["mcp"]
 pdf = ["pypdfium2"]
@@ -24,8 +28,11 @@ svg = ["resvg-py"]
 psd = ["psd-tools"]
 libs = ["pypdfium2", "resvg-py", "psd-tools"]
 engines = [
-  "mcruft-vectorcraft", "mcruft-deckcraft", "mcruft-photocraft",
-  "mcruft-pdfcraft", "mcruft-designcraft",
+  "mcruft-vectorcraft",
+  "mcruft-deckcraft",
+  "mcruft-photocraft",
+  "mcruft-pdfcraft",
+  "mcruft-designcraft",
 ]
 
 [tool.uv.sources]
@@ -58,12 +65,19 @@ include = ["/packages/mcruft/src", "/pyproject.toml", "/README.md", "/LICENSE"]
 [tool.uv]
 # Source workspace only; install.sh bypasses these exclusions with --no-config.
 exclude-dependencies = [
-  "mcruft-vectorcraft-bin", "mcruft-deckcraft-bin", "mcruft-photocraft-bin",
-  "mcruft-pdfcraft-bin", "mcruft-designcraft-bin", "mcruft-pdfcraft-native",
+  "mcruft-vectorcraft-bin",
+  "mcruft-deckcraft-bin",
+  "mcruft-photocraft-bin",
+  "mcruft-pdfcraft-bin",
+  "mcruft-designcraft-bin",
+  "mcruft-pdfcraft-native",
 ]
 
 # Rebuild editable installs when git state changes, so hatch-vcs metadata stays current.
-cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { git = { commit = true, tags = true } },
+]
 
 [tool.uv.workspace]
 members = ["packages/mcruft_*"]

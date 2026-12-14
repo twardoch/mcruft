@@ -9,34 +9,34 @@ bounding boxes are in points (1/72 inch), with the origin at the top-left and y 
 
 ## Module functions
 
-| Function | Result and behavior |
-| --- | --- |
-| `new(title="")` | Empty `Document`. |
-| `open(path)` | Load a package folder or inspect a source file as a one-asset document. |
-| `load(path)` | Load a `.mcruft` folder; validate schema/paths and warn on hash changes. |
-| `merge(docs)` | New document with pages in document order and remapped asset/page identifiers. |
-| `convert(src, dst, *, policy)` | Whole-file conversion, or same-policy page-export fallback; returns `Report`. |
-| `convert_editable(src, dst)` | `convert(..., policy="editable")`. |
-| `convert_fidelity(src, dst)` | `convert(..., policy="fidelity")`. |
-| `engines()` | List of `EngineInfo` records, including unavailable engines. |
-| `save(doc, path=None, *, previews=False)` | Package-save function used by `Document.save()`. |
-| `refresh(doc)` | Recompute asset hashes and invalidate stale previews. |
+| Function                                  | Result and behavior                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `new(title="")`                           | Empty `Document`.                                                              |
+| `open(path)`                              | Load a package folder or inspect a source file as a one-asset document.        |
+| `load(path)`                              | Load a `.mcruft` folder; validate schema/paths and warn on hash changes.       |
+| `merge(docs)`                             | New document with pages in document order and remapped asset/page identifiers. |
+| `convert(src, dst, *, policy)`            | Whole-file conversion, or same-policy page-export fallback; returns `Report`.  |
+| `convert_editable(src, dst)`              | `convert(..., policy="editable")`.                                             |
+| `convert_fidelity(src, dst)`              | `convert(..., policy="fidelity")`.                                             |
+| `engines()`                               | List of `EngineInfo` records, including unavailable engines.                   |
+| `save(doc, path=None, *, previews=False)` | Package-save function used by `Document.save()`.                               |
+| `refresh(doc)`                            | Recompute asset hashes and invalidate stale previews.                          |
 
 ## Document
 
-| Member | Behavior |
-| --- | --- |
-| `meta` | Title, created and modified strings. |
-| `assets` | Asset ID → `Asset` mapping. |
-| `pages` | Ordered `Page` list. |
-| `media` | Media references; no time-based processing in the MVP. |
-| `path` | Saved folder path, or `None` before saving. |
-| `add_file(path)` | Inspect and append all pages; returns added pages. |
-| `remove_pages(indexes)` | Remove page references; raises `IndexError` for invalid indexes. |
-| `move_page(i, to)` | Move a page; both indexes must exist. |
-| `split()` | One new document per page, with source asset references. |
-| `save(path=None, previews=False)` | Save package; a first save needs a path. Returns `Report`. |
-| `refresh()` | Refresh hashes; returns `Report`. |
+| Member                                                     | Behavior                                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `meta`                                                     | Title, created and modified strings.                                                       |
+| `assets`                                                   | Asset ID → `Asset` mapping.                                                                |
+| `pages`                                                    | Ordered `Page` list.                                                                       |
+| `media`                                                    | Media references; no time-based processing in the MVP.                                     |
+| `path`                                                     | Saved folder path, or `None` before saving.                                                |
+| `add_file(path)`                                           | Inspect and append all pages; returns added pages.                                         |
+| `remove_pages(indexes)`                                    | Remove page references; raises `IndexError` for invalid indexes.                           |
+| `move_page(i, to)`                                         | Move a page; both indexes must exist.                                                      |
+| `split()`                                                  | One new document per page, with source asset references.                                   |
+| `save(path=None, previews=False)`                          | Save package; a first save needs a path. Returns `Report`.                                 |
+| `refresh()`                                                | Refresh hashes; returns `Report`.                                                          |
 | `export(path, *, policy, pages=None, fonts=None, dpi=150)` | Export selected/all pages to PDF, PNG, one-page SVG or image-based PPTX. Returns `Report`. |
 
 `fonts` accepts `embed` or `outline`; defaults follow the policy. PNG and PPTX rendering

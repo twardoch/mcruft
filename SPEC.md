@@ -18,18 +18,18 @@ run on the cited input; ~ is documented but not run; ✗ is unsupported, with a 
 1. **Index, don't ingest.** A document is a list of pages, each a reference to a page inside a
    native asset (`deck.pptx#2`, `art.vectorcraft#0`, `scan.pdf#5`). Assets are stored as they are
    and are never translated into an internal format.
-2. **Two policies, always.** Every conversion and every export takes `policy="editable"` (keep
+1. **Two policies, always.** Every conversion and every export takes `policy="editable"` (keep
    structure; may lose appearance) or `policy="fidelity"` (keep appearance; may lose structure).
    There is no default: the caller must choose. When a policy is impossible for a route, mcruft
    raises `UnsupportedRoute` with the reason. Neither policy is ever silently substituted for the
    other.
-3. **Losses are data.** Every operation returns a `Report` with losses and warnings. Engine
+1. **Losses are data.** Every operation returns a `Report` with losses and warnings. Engine
    warnings are passed through verbatim.
-4. **One coordinate convention.** Points (1/72 in), origin top-left, y down; pages are 0-based in
+1. **One coordinate convention.** Points (1/72 in), origin top-left, y down; pages are 0-based in
    the API. Adapters convert: PdfCraft and DesignCraft exports are 1-based; DesignCraft rects are
    `[x0,y0,x1,y1]` and DeckCraft rects `[x,y,w,h]`; pixel images use their DPI metadata, else
    72 dpi (1 px = 1 pt).
-5. **Small core.** The `mcruft` core is pure Python, with dependencies limited to `pypdf`,
+1. **Small core.** The `mcruft` core is pure Python, with dependencies limited to `pypdf`,
    `python-pptx` and `Pillow`. The optional `libs` extra adds pypdfium2, resvg-py and
    psd-tools; individual extras are `pdf`, `svg` and `psd`. Product engines are separate packages.
 
@@ -122,22 +122,30 @@ ops: convert, export_pages, outline_text, build_deck, extract_pages, combine   (
 ```
 
 - `convert` turns a whole file into another format.
+
 - `export_pages` writes selected 0-based pages (`opts["pages"]`) into one PDF, or into one PNG
   per page named `stem-NNNN.png` (`opts["dpi"]`).
+
 - `outline_text` is the VectorCraft pass in §5.1.
+
 - `build_deck` places PNGs on blank slides (DeckCraft).
+
 - `extract_pages` and `combine` are PDF page operations (lib: pypdf).
+
 - Composite routes (fidelity via the outline pass, pages → deck) live in the core, so no product
   engine depends on another.
 
 - Routing picks, among the engines that are available and declare the capability: verified ones
   first, then the backend order `native > lib > cli > mcp`. `engine="…"` pins a choice. `lib`
   capabilities count as verified when a unit test covers them.
+
 - Engines register through the entry-point group `mcruft.engines`. The core registers its `lib`
   engine; each `mcruft_<product>` package registers its product engine.
+
 - CLI binary lookup: `$MCRUFT_<PRODUCT>_CLI`, then the `mcruft_<product>_bin` package (bundled,
   §9), then `PATH`. A missing binary marks the engine unavailable. A version older than the
   declared `min_version` adds a warning to the Report.
+
 - **MCP** (`[mcp]` extra, official `mcp` Python SDK): `engine.session()` opens
   `<product>-cli mcp` over stdio, with `--automation-read-root` and `--automation-write-root` set
   to the roots the caller passes (VectorCraft also gets `--headless`). It exposes `call(tool, args)`.
@@ -145,45 +153,43 @@ ops: convert, export_pages, outline_text, build_deck, extract_pages, combine   (
 
 ### Inspect (how pages are discovered)
 
-| Format | Engine | Pages, size |
-|---|---|---|
-| pdf | lib: pypdf | page count, MediaBox |
-| pptx | lib: python-pptx | slide count, slide size |
-| svg | lib: XML `viewBox`/`width`/`height` | one page |
-| png, jpg | lib: Pillow | one page, px → pt via DPI |
-| vectorcraft, ai | cli: `vectorcraft-cli info` | artboards |
-| psd | lib: psd-tools when installed, else `photocraft-cli info` | one page, px → pt via resolution (else 72 dpi) |
-| pcraft | cli: `photocraft-cli info` | one page |
-| idml, designcraft | cli: `designcraft-cli run --in X --cmd document.inspect` | pages |
+| Format            | Engine                                                    | Pages, size                                    |
+| ----------------- | --------------------------------------------------------- | ---------------------------------------------- |
+| pdf               | lib: pypdf                                                | page count, MediaBox                           |
+| pptx              | lib: python-pptx                                          | slide count, slide size                        |
+| svg               | lib: XML `viewBox`/`width`/`height`                       | one page                                       |
+| png, jpg          | lib: Pillow                                               | one page, px → pt via DPI                      |
+| vectorcraft, ai   | cli: `vectorcraft-cli info`                               | artboards                                      |
+| psd               | lib: psd-tools when installed, else `photocraft-cli info` | one page, px → pt via resolution (else 72 dpi) |
+| pcraft            | cli: `photocraft-cli info`                                | one page                                       |
+| idml, designcraft | cli: `designcraft-cli run --in X --cmd document.inspect`  | pages                                          |
 
 ## 5. Conversion and export matrix (MVP)
 
-| Route | `editable` | `fidelity` |
-|---|---|---|
-| pptx → pdf | ✓ deckcraft `convert`: text selectable, fonts embedded; Loss `raster` (slide art rasterised) | ✓ deckcraft export, then VectorCraft outline pass (§5.1): no font dependency; Loss `layout` |
-| pptx → png | ✗ raster is not editable | ✓ deckcraft `convert` / `run --export` per slide |
-| pptx → single-slide pdf | ✓ deckcraft `run --export x.pdf --export-params {"slides":[i]}` | same + outline pass |
-| pptx ↔ deckcraft | ✓ deckcraft `convert` | ✗ (same route; use editable) |
-| svg → pdf | ✓ vectorcraft `convert` (fonts embedded) | ✓ vectorcraft `run … type.createOutlines --export` (no fonts) |
-| svg → png | ✗ | ✓ vectorcraft `convert`; ✓ lib resvg-py (extra `libs`) |
-| pdf → svg | ✓ vectorcraft `convert` (text stays `<text>`) | ✓ vectorcraft `run … type.createOutlines --export .svg` |
-| pdf → png | ✗ | ✓ pdfcraft `render --page N`; ✓ lib pypdfium2 (extra `libs`) |
-| pdf → pdf (outlined) | n/a | ✓ outline pass, 1-page and 4-page inputs |
-| pdf → psd | ✗ layers not rebuilt | ✓ vectorcraft `convert` |
-| png → pdf | as fidelity (an image has no structure to keep, so both policies use the same route; no Loss) | ✓ photocraft `convert` |
-| png ↔ psd, psd → pcraft | ✓ photocraft `convert` | same |
-| png/jpg page → png (`export_pages`) | ✗ | ✓ lib: Pillow (RGBA; ICC profile not kept, reported as Loss `effects`) |
-| any page → png (`export`, `render`) | ✗ raster targets accept only `fidelity`; `policy="editable"` raises `UnsupportedRoute` | ✓ per-source route |
-| idml/designcraft → pdf, png, pptx | ~ designcraft `run --in --export` (✓ from `--sample` only) | ~ same + outline pass |
-| pages → pptx deck | ✗ no verified pdf→editable-slide route | ✓ render pages to PNG, deckcraft `run` with blank slides + full-bleed `insert.picture` |
-| extract / combine pdf pages | ✓ lib: pypdf | same |
+| Route                               | `editable`                                                                                    | `fidelity`                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| pptx → pdf                          | ✓ deckcraft `convert`: text selectable, fonts embedded; Loss `raster` (slide art rasterised)  | ✓ deckcraft export, then VectorCraft outline pass (§5.1): no font dependency; Loss `layout` |
+| pptx → png                          | ✗ raster is not editable                                                                      | ✓ deckcraft `convert` / `run --export` per slide                                            |
+| pptx → single-slide pdf             | ✓ deckcraft `run --export x.pdf --export-params {"slides":[i]}`                               | same + outline pass                                                                         |
+| pptx ↔ deckcraft                    | ✓ deckcraft `convert`                                                                         | ✗ (same route; use editable)                                                                |
+| svg → pdf                           | ✓ vectorcraft `convert` (fonts embedded)                                                      | ✓ vectorcraft `run … type.createOutlines --export` (no fonts)                               |
+| svg → png                           | ✗                                                                                             | ✓ vectorcraft `convert`; ✓ lib resvg-py (extra `libs`)                                      |
+| pdf → svg                           | ✓ vectorcraft `convert` (text stays `<text>`)                                                 | ✓ vectorcraft `run … type.createOutlines --export .svg`                                     |
+| pdf → png                           | ✗                                                                                             | ✓ pdfcraft `render --page N`; ✓ lib pypdfium2 (extra `libs`)                                |
+| pdf → pdf (outlined)                | n/a                                                                                           | ✓ outline pass, 1-page and 4-page inputs                                                    |
+| pdf → psd                           | ✗ layers not rebuilt                                                                          | ✓ vectorcraft `convert`                                                                     |
+| png → pdf                           | as fidelity (an image has no structure to keep, so both policies use the same route; no Loss) | ✓ photocraft `convert`                                                                      |
+| png ↔ psd, psd → pcraft             | ✓ photocraft `convert`                                                                        | same                                                                                        |
+| png/jpg page → png (`export_pages`) | ✗                                                                                             | ✓ lib: Pillow (RGBA; ICC profile not kept, reported as Loss `effects`)                      |
+| any page → png (`export`, `render`) | ✗ raster targets accept only `fidelity`; `policy="editable"` raises `UnsupportedRoute`        | ✓ per-source route                                                                          |
+| idml/designcraft → pdf, png, pptx   | ~ designcraft `run --in --export` (✓ from `--sample` only)                                    | ~ same + outline pass                                                                       |
+| pages → pptx deck                   | ✗ no verified pdf→editable-slide route                                                        | ✓ render pages to PNG, deckcraft `run` with blank slides + full-bleed `insert.picture`      |
+| extract / combine pdf pages         | ✓ lib: pypdf                                                                                  | same                                                                                        |
 
 ### 5.1 Outline pass
 
-The pass runs `vectorcraft-cli run --in in.pdf --cmd select.all --cmd type.createOutlines --export
-out.pdf`. It is verified for 1-page and 4-page PDFs (no `/FontFile` remains). Because VectorCraft
-re-imports the PDF, the Report always adds `Loss(kind="layout", detail="re-imported via
-VectorCraft: links, annotations and forms may be dropped")` and passes VectorCraft's warnings
+The pass runs `vectorcraft-cli run --in in.pdf --cmd select.all --cmd type.createOutlines --export out.pdf`. It is verified for 1-page and 4-page PDFs (no `/FontFile` remains). Because VectorCraft
+re-imports the PDF, the Report always adds `Loss(kind="layout", detail="re-imported via VectorCraft: links, annotations and forms may be dropped")` and passes VectorCraft's warnings
 through, for example CMYK conversion of RGB images.
 
 ### 5.2 Document export pipeline
@@ -191,17 +197,23 @@ through, for example CMYK conversion of RGB images.
 `doc.export(path, policy=…)` over pages from several assets proceeds as follows:
 
 1. Group consecutive pages by source asset.
-2. Export each asset's pages to PDF. mcruft tries, in order:
+
+1. Export each asset's pages to PDF. mcruft tries, in order:
+
    - `export_pages` with the requested policy;
    - `export_pages` with the editable policy (the fidelity variant is the outline pass in step 5);
    - for single-page sources, `convert` to PDF.
 
    Raster sources (png, jpg, psd, pcraft) use their only route, which is fidelity, for both
    policies (see the png → pdf row).
-3. Extract the needed page indexes (pypdf).
-4. Combine in document order (pypdf) into a temporary file in the target directory.
-5. If `fonts="outline"`, run the outline pass on the result.
-6. Move the result onto the target with `os.replace`. A failed export leaves no file at the
+
+1. Extract the needed page indexes (pypdf).
+
+1. Combine in document order (pypdf) into a temporary file in the target directory.
+
+1. If `fonts="outline"`, run the outline pass on the result.
+
+1. Move the result onto the target with `os.replace`. A failed export leaves no file at the
    target. A target path that is one of the document's assets is refused (`PackageError`).
    `Page.render` and PNG export write through a temporary directory and never touch other files
    next to the target.
@@ -254,8 +266,8 @@ MVP: **page-level only.** `with page.edit_in("photocraft") as path:`
      index becomes 0.
    - If no editable route exists, mcruft raises `UnsupportedRoute`. It never hands over a
      rasterised picture as an "editable" page.
-2. Yields the path for the caller (CLI, MCP session or GUI) to edit.
-3. On exit, if the hash changed, adds the file as a `derived` asset with provenance and points
+1. Yields the path for the caller (CLI, MCP session or GUI) to edit.
+1. On exit, if the hash changed, adds the file as a `derived` asset with provenance and points
    `page.source` at it. Later exports use the edited asset, and the preview is dropped.
 
 Frame-level write-back into the original asset (placing edited content back with
@@ -281,6 +293,7 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
 ```
 
 - **Distributions.**
+
   - `mcruft` (pure). This is the metapackage: `mcruft[engines]` pulls in the five
     `mcruft-<product>` packages, and `mcruft[mcp]` adds the MCP SDK.
   - `mcruft-<product>` (pure, `py3-none-any`), each with a `[bundled]` extra that pulls in
@@ -290,10 +303,12 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
     product's LICENSE and ATTRIBUTION when `--license-dir` supplies them (the builder warns otherwise).
   - The MVP builds `macosx_11_0_arm64` only. The arm64 VectorCraft wheel is about 54 MB, under
     PyPI's 100 MB default file limit; a universal one would not be.
+
 - **Native binding.** Pin every crate from one repo to the commit of the release tag that matches
   the installed CLI. Link only model, format, render and pdf-level crates. Copy only the `hayro`
   and `lopdf` `[patch.crates-io]` entries. The proof binding covers PdfCraft page count, extract
   and combine. It is built on demand (`maturin build`), not by `uv sync`.
+
 - **Installation.** The workspace root installs the core. Every distribution exposes
   `all`; `mcruft[all]` includes all engine extras, CLI bundles, optional libraries,
   MCP and the PdfCraft native extension. The installer uses `--no-config` to bypass
@@ -304,6 +319,7 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
   gitnextver commit/tag/push, then GitHub assets and optional PyPI uploads. Bundled CLI wheels
   and the native crate are built separately on macOS arm64; the CLI builder accepts
   an explicit packaging version while recording the unchanged upstream executable version.
+
 - **Publication recovery.** `tools/resume_publish.py` previews a stable release's six
   pure-Python wheels and sdists, checks existing PyPI hashes, and requires `--publish`
   to upload missing artifacts. It never builds or versions packages, refuses hash

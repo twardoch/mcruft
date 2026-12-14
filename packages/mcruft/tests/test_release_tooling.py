@@ -13,6 +13,25 @@ GUARD = ROOT / "lib/guard.sh"
 MODULES = ["mcruft"] + [path.parent.name for path in (ROOT / "packages").glob("*/pyproject.toml")]
 
 
+@pytest.mark.parametrize("script", ["build", "release", "publish"])
+@pytest.mark.parametrize("option", ["--help", "--dry-run"])
+def test_lifecycle_preview_when_requested_then_never_calls_tools(tmp_path, script, option):
+    for tool in ["git", "gh", "uv", "uvx"]:
+        stub = tmp_path / tool
+        stub.write_text("#!/bin/sh\necho 'unexpected external call' >&2\nexit 99\n")
+        stub.chmod(0o755)
+    result = subprocess.run(
+        ["bash", str(ROOT / f"{script}.sh"), option],
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "unexpected external call" not in result.stderr
+    assert result.stdout
+
+
 def test_installer_uses_system_editables_and_bypasses_exclusions(tmp_path):
     uv = tmp_path / "uv"
     uv.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\n')

@@ -32,6 +32,7 @@ Python/Rust format libraries, stored in a `.mcruft` package folder.
 ## Tasks
 
 ### Task 1: Product research
+
 Write `src_docs/md/research/products/<app>.md` for vectorcraft, deckcraft, photocraft, pdfcraft,
 designcraft, plus `src_docs/md/research/products/README.md` (comparison matrix). For each:
 read/write formats; CLI subcommands and flags (from `<app>-cli --help` and
@@ -42,12 +43,14 @@ Also summarise lessons from `../vendors/pydoccraft`, `../vendors/craft-suite-api
 `../vendors/artcraft-in-a-box` in `src_docs/md/research/vendors.md`.
 
 ### Task 2: Native-format library research
+
 Write `src_docs/md/research/native-libs.md`: candidates for pdf, svg, psd, pptx, docx, xlsx
 (Rust with Python bindings preferred, then pure Python). Per lib: license, maintenance
 (last release, stars), Python wheels, bundled native deps, read/write capabilities. End
 with a selection table for the MVP and rationale.
 
 ### Task 3: Spec
+
 Write `SPEC.md`: object model (Document, Page, Frame kinds, Media, Asset), `.mcruft`
 package layout + manifest JSON schema, engine/capability registry and routing, conversion
 matrix with editable vs fidelity policies, operations list (split/merge pages, export
@@ -56,11 +59,14 @@ a specialist engine, video keyframes ↔ slides), package layout of the repo and
 Based on Tasks 1–2.
 
 ### Task 4: Agent framework
+
 Update `AGENTS.md` and write `src_docs/md/workflow.md`: how work is delegated (codex relay,
 claude subagents, max two concurrent), review gates, test commands, release steps.
 
 ### Task 5: Scaffold
+
 Per SPEC.md §3, §4, §6 and §9, set up a uv workspace with these parts:
+
 - `packages/mcruft`:
   - the model
   - `.mcruft` package I/O following the §3 rules
@@ -76,7 +82,9 @@ Per SPEC.md §3, §4, §6 and §9, set up a uv workspace with these parts:
 Gates: `uv run ruff check .` and `uv run pytest -q`.
 
 ### Task 6: MVP operations
+
 Implement the SPEC §5 routes and the §5.2 export pipeline end to end:
+
 - open/inspect for pdf, pptx, svg and png
 - `add_file`
 - manifest-level split/merge
@@ -89,6 +97,7 @@ Implement the SPEC §5 routes and the §5.2 export pipeline end to end:
 Tests run against the real CLIs, are skipped when a binary is missing, and write only under `tmp_path`.
 
 ### Task 7: Publish
+
 Quality gate (slop clean, verification, code review), README/CHANGELOG, push to GitHub.
 
 #### Publication recovery (done 2026-11-04)
@@ -103,11 +112,11 @@ and `pypi-all-install-20261107.json` in that directory. `TODO.md` is complete.
 
 1. Preview `tools/resume_publish.py --dist .cache/publish-resume-0.1.2` and
    compare the preserved artifact hashes with `src_docs/md/handoffs/pypi-0.1.2-artifacts.json`.
-2. With credentials loaded privately, make one `--publish` attempt. Respect 429
+1. With credentials loaded privately, make one `--publish` attempt. Respect 429
    and any server retry deadline; never bump versions or change identities for quota.
-3. Verify all twelve files against PyPI hashes, then perform an isolated registry
+1. Verify all twelve files against PyPI hashes, then perform an isolated registry
    install of `mcruft[engines]==0.1.2` from outside the source workspace.
-4. Treat the root-install and `all`-extra changes as a separate future stable release:
+1. Treat the root-install and `all`-extra changes as a separate future stable release:
    audit current edits, complete binary licences and platform checks, publish all
    native/binary dependencies, and verify `mcruft[all]` in an isolated environment.
 

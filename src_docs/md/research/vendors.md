@@ -11,6 +11,7 @@ Read-only reference. Researched 2026-10-25 from source; I built nothing.
 **What it is.** A PyMuPDF-style Python package (`pydoccraft`, import `doc_ex`, version 0.3.0, Apache-2.0) for PDF/DOCX/PPTX extraction, rendering and conversion. One PyO3 extension `doc_ex._core` (built with maturin 1.8.1, `strip = true`; classifiers list Python 3.11-3.13, `requires-python >=3.11`) over thin Rust adapters (`pdf.rs`, `docx.rs`, `pptx.rs`, `convert.rs`). Native boundary is three calls: `extract(data, filetype, password)` returns JSON, `convert(data, src, dst, password)` returns bytes, `render(data, filetype, page, dpi)` returns PNG bytes. Python owns the object model; upstream Rust types are never exposed.
 
 **Cargo dependency approach** (`Cargo.toml`):
+
 - Git dependencies pinned to full SHAs, one SHA per upstream repo. All pins point at the author's reviewed forks (`github.com/narain1/{deckcraft,pdfcraft,wordcraft}`), not at `storytold`. Upstream bases are recorded in AGENTS.md.
 - Crates linked: `deckcraft-model/pdf/pptx/render` (rev `16de1ca8...`); `pdfcraft-annot/content/cos/create/edit/export/fonts/forms/model/organize/render` (rev `516caea9...`); `wordcraft-doc/docx/layout/pdf/render` (rev `a57b4167...`). `craft-libs` (rev `c3487320...`) is reached transitively for `krilla`/`craft-pdf`. Also pins `pyo3 =0.23.5`, `kurbo`, `skrifa`, `quick-xml`, `png`, `zip` (deflate only) with exact `=` versions.
 - Deliberately **not** linked: any `*-engine`, `ui-egui`, `mcp`, `automation`, `ocr`, `sign`, `js`, `print`, `platform`, or media codec crates.
@@ -20,13 +21,14 @@ Read-only reference. Researched 2026-10-25 from source; I built nothing.
 **Wheel size** (from `.kiro/specs/rust-document-engine/validation.md` and `docs/development.md`, Linux x86_64 manylinux, CPython 3.11): 13.2 MB (13,198,994 bytes) to 17.4 MB across versions; one run 16.4 MB with a 38 MB uncompressed extension, another 14.4 MB with 33 MB. Uncompressed extension 28.6-40.3 MB. No other platforms measured by me. So a wheel linking only PDF + DOCX + PPTX engines costs roughly 13-17 MB; full editors (engine crates) would be far larger [estimate, not measured].
 
 **Lessons for mcruft.**
+
 1. Link format/model/render crates only; pydoccraft's AGENTS.md lists exactly what to avoid (same list as mcruft's AGENTS.md).
-2. Pin by SHA, one SHA per repo, upgrade as a dedicated change with wheel-size and corpus rerun. Copy upstream `[patch]` blocks into the root manifest.
-3. Fork-pinning is a real risk: pydoccraft's upstream fixes (integer rasteriser, fallible rendering) live in forks that may diverge from `storytold`. mcruft should pin `storytold` revisions unless a fix is only in a fork.
-4. Keep the Rust boundary to bytes in / JSON or bytes out; do not expose Rust types.
-5. Documents are untrusted: bound input size, page count, image size, archive expansion; map errors to stable Python exceptions; no panics, no runtime downloads, no subprocess.
-6. It covers only PdfCraft, WordCraft, DeckCraft and is read/extract/convert oriented. It has no VectorCraft, PhotoCraft or DesignCraft, and no editing. Document-model editing is out of its scope.
-7. Needs Rust 1.95; the author builds in Docker because the host may lack Rust.
+1. Pin by SHA, one SHA per repo, upgrade as a dedicated change with wheel-size and corpus rerun. Copy upstream `[patch]` blocks into the root manifest.
+1. Fork-pinning is a real risk: pydoccraft's upstream fixes (integer rasteriser, fallible rendering) live in forks that may diverge from `storytold`. mcruft should pin `storytold` revisions unless a fix is only in a fork.
+1. Keep the Rust boundary to bytes in / JSON or bytes out; do not expose Rust types.
+1. Documents are untrusted: bound input size, page count, image size, archive expansion; map errors to stable Python exceptions; no panics, no runtime downloads, no subprocess.
+1. It covers only PdfCraft, WordCraft, DeckCraft and is read/extract/convert oriented. It has no VectorCraft, PhotoCraft or DesignCraft, and no editing. Document-model editing is out of its scope.
+1. Needs Rust 1.95; the author builds in Docker because the host may lack Rust.
 
 ## craft-suite-api (`vendors/craft-suite-api`, HEAD `82ea10ef2f21a881ae7931985983163cf4d412ee`, 2026-10-23)
 

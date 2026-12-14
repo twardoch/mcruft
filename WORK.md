@@ -4,6 +4,32 @@ this_file: WORK.md
 
 # Work status
 
+## Lifecycle entry points and OIDC recovery (2026-11-18)
+
+- Preserved the existing four scripts and release semantics; added help and safe
+  build/release/publish previews. Publishing now refuses a dirty local checkout.
+- Recovery uploads require GitHub Actions OIDC and uv Trusted Publishing `always`;
+  permanent-token variables are removed from the uploader environment. Preview,
+  immutable-file hashes and one-attempt/no-retry behavior remain intact.
+- Focused lifecycle/recovery tests: 37 passed. Ruff check/format, ShellCheck from
+  the repository directory, actionlint and whitespace checks passed.
+- Built all six wheel/sdist pairs through `build.sh` in a temporary local clone.
+  The working checkout's `dist/` and preserved publication artifacts were untouched.
+- Full baseline after `uv sync --locked --all-packages --all-extras`: 216 passed,
+  2 failed. Final suite after six new preview cases: 222 passed, the same 2 failed:
+  DesignCraft duplicate-page export returns two rather than three pages;
+  VectorCraft single-page export omits the expected Preserve editing warning.
+  No conversion code or fixtures were changed to hide these existing failures.
+- The initial bare `uv run pytest` lacked workspace engines; the configured suite
+  above uses all workspace packages/extras. uv recreated the ignored local .venv
+  with managed CPython 3.14.10; no global Python environment was installed into.
+- Exact OIDC publisher fields for all twelve mcruft distributions are documented
+  in the development guide and ../README.md. A later authenticated browser audit
+  verified all twelve active registrations match the exact repo/workflow/pypi
+  environment fields. No account changes were needed. The sanitized snapshot is
+  ../verification/pypi-trusted-publishers-20261118.json. No commit, tag, push,
+  release or upload ran.
+
 ## PyPI recovery resumed (2026-11-07)
 
 - Verified the six preserved wheels against `upload.sha256` and current PyPI JSON.
@@ -34,17 +60,23 @@ this_file: WORK.md
   native 0.1.0 with 112 licence files (incl. portable-atomic after review), bounded
   post-upload wait in `resume_publish.py`, PDF-parsing font check. CI and Sourcery green;
   4 Sourcery findings fixed, 4 local-attacker hardening findings declined.
+
 - Gates: ruff clean; 204 passed both without and with the native binding installed.
+
 - New-project upload, one attempt (`UV_HTTP_RETRIES=0`): `mcruft-deckcraft-bin` 0.10.0 and
   `mcruft-designcraft-bin` 0.12.0 published, SHA-256 verified. Then HTTP 429 "Too many new
   projects created". PdfCraft/PhotoCraft/VectorCraft bins and native are absent. Stopped.
+
 - **0.1.3 not tagged or published**, since `mcruft[all]` would not resolve yet. The exact
   wheels are preserved in `.cache/publish-new-0.1.3/` with `upload.sha256`.
+
 - Rate-limit observation, not a promise: both sessions got 429 right after the 4th new project
   in a short window. That did **not** mean the window clears in an hour: the approved retry
   ~75 min later (first try a connect timeout, then 21:2xZ) got 429 on the very first new
   project (`mcruft-pdfcraft-bin`, still 404). Wait at least a day before the next attempt.
+
 - `dist/`: the stale unlicensed native 0.0.0 wheel is replaced by the 0.1.0 one.
+
 - **Next upload** (`.cache/` exists only on this machine; `resume_publish.py` covers only the six
   pure-Python packages, so use plain uv). Load credentials as in
   `src_docs/md/handoffs/handoff-2026-10-26-0136.md` §6, never printing them, then:
@@ -56,6 +88,7 @@ this_file: WORK.md
 
   `--check-url` skips the two live wheels (and pdfcraft-bin, if uv's "Uploaded" line before
   the 429 was real). Stop on 429. Verify all six hashes against PyPI JSON afterwards.
+
 - **Guard:** do not run `release.sh` or `publish.sh` until all four verify on PyPI. Pushing the
   tag triggers `release.yml`, which publishes core 0.1.3 with an `all` extra pointing at them.
 
@@ -64,7 +97,7 @@ this_file: WORK.md
 - Preview against `.cache/publish-resume-0.1.2`: 8 published, 4 pending; all 12 local
   SHA-256 hashes match `src_docs/md/handoffs/pypi-0.1.2-artifacts.json`.
 - One `--publish` run uploaded the PhotoCraft and VectorCraft wheels and sdists with no
-  429. The tool's immediate post-upload check exited 1 ("PyPI does not yet confirm every
+  429\. The tool's immediate post-upload check exited 1 ("PyPI does not yet confirm every
   file"); a preview about 60 s later confirmed all 12 files by SHA-256 (PyPI JSON lag).
   Snapshot: `src_docs/md/handoffs/pypi-0.1.2-status-20261104.json`.
 - Registry-only check in a fresh Python 3.12 venv outside the checkout
@@ -234,27 +267,37 @@ passed a whole-branch review followed by one fix wave.
 ## Documentation and v1.0.0 in progress (2026-11-07)
 
 - Preserved staged docs migration to src_docs/md and updated path records/references.
+
 - Baseline full suite: 204 passed in 120.05 s.
+
 - Added core-only tutorial, installation, exports, editing, MCP, troubleshooting,
   API/package reference, policy explanations and developer documentation.
+
 - Pinned ProperDocs 1.6.7 + MaterialX 10.2.2 with compiled dependencies; strict build passes.
+
 - All twelve package metadata/readmes improved; binary packaging supports release
   version independent of embedded CLI version. Native package prepared as 1.0.0.
+
 - GitHub Pages currently points to main/docs and live route returns 404. New workflow
   builds docs, commits generated output and deploys the same artifact through Pages.
+
 - Release/publication/live verification remain pending.
 
 - Final synchronized full suite with the actual 1.0.0 native wheel: **218 passed
   in 47.13 s**. Ruff check/format, actionlint and diff whitespace checks pass.
+
 - All 18 candidate archives (12 wheels, six sdists) pass Twine checks. The five
   CLI executables and licence files match the previously verified published bundles
   byte-for-byte; native wheel contains 112 licence files.
+
 - Fresh candidate-wheel install on Python 3.12: all twelve distributions 1.0.0,
   all seven engines available, five CLI versions verified with system-only PATH,
   optional imports work; native extraction/combination pass under both policies.
+
 - Independent review approved docs/workflow after fixing non-main manual publication
   and distinguishing CLI/native EngineFailed messages. Tutorial passed core-only,
   698 links/anchors resolve, all 18 original docs retained.
+
 - Locked docs build also passes on Python 3.12 (CI version). Local browser search
   returns 17 documents for conversion; desktop/mobile render and mobile menu work,
   with no horizontal page overflow at 390 px.
@@ -282,7 +325,7 @@ passed a whole-branch review followed by one fix wave.
   static assets and all 40 search assets pass; visible search/result navigation
   and tutorial navigation pass. Desktop/mobile, light/dark, mobile menu and
   390 px overflow checks pass in Chromium.
-- Evidence: src_docs/md/handoffs/v1.0.0-*.json. Historical handoffs remain source
+- Evidence: src_docs/md/handoffs/v1.0.0-\*.json. Historical handoffs remain source
   artifacts and are excluded from the generated public site.
 - Limits: binary/native runtimes tested only on macOS arm64; Safari/Firefox not
   tested. PyPI UI presents a CAPTCHA; registry metadata, README rendering and

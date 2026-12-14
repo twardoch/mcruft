@@ -4,7 +4,6 @@
 # GitHub release made by ./publish-binary.sh; drafts create no git tag, so hatch-vcs
 # versions of the pure packages are untouched. The draft is deleted after upload.
 name: Publish binary wheel
-
 on:
   workflow_dispatch:
     inputs:
@@ -12,14 +11,11 @@ on:
         description: "Draft release tag, e.g. mcruft-deckcraft-bin-v1.0.1"
         required: true
         type: string
-
 permissions:
   contents: read
-
 concurrency:
   group: binaries-${{ inputs.release }}
   cancel-in-progress: false
-
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -40,7 +36,6 @@ jobs:
         with:
           name: dist
           path: dist/
-
   pypi:
     needs: fetch
     runs-on: ubuntu-latest
@@ -57,7 +52,6 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           skip-existing: true
-
   cleanup:
     needs: pypi
     runs-on: ubuntu-latest

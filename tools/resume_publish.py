@@ -2,8 +2,8 @@
 """Preview or resume a stable six-package release; never build, bump, tag or push.
 
 Default: inspect the existing 0.1.2 wheels/sdists and write a local JSON report.
-Pass --publish only when ready to upload missing files. Supply UV_PUBLISH_TOKEN
-or PYPI_TOKEN in the environment; credentials are never written to the report.
+Pass --publish only in the configured Trusted Publishing CI environment.
+Local previews need no credentials; uploads require an OIDC identity.
 Binary/native releases are separate and deliberately outside this tool's scope.
 """
 
@@ -85,10 +85,12 @@ def publish(report: dict, dist: Path) -> int:
     pending = [file for file in report["files"] if file["state"] == "pending"]
     if not pending:
         return 0
-    token = os.environ.get("UV_PUBLISH_TOKEN") or os.environ.get("PYPI_TOKEN")
-    if not token:
+    if not (
+        os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+        and os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    ):
         raise ValueError(
-            "Set UV_PUBLISH_TOKEN or PYPI_TOKEN; no credential file is read automatically"
+            "Upload requires GitHub Actions OIDC; use the configured PyPI Trusted Publisher"
         )
     for file in pending:
         if hashlib.sha256((dist / file["filename"]).read_bytes()).hexdigest() != file["sha256"]:
@@ -101,7 +103,7 @@ def publish(report: dict, dist: Path) -> int:
             "publish",
             "--no-config",
             "--trusted-publishing",
-            "never",
+            "always",
             "--publish-url",
             "https://upload.pypi.org/legacy/",
             "--check-url",
@@ -109,8 +111,17 @@ def publish(report: dict, dist: Path) -> int:
             *(str((dist / file["filename"]).resolve()) for file in pending),
         ],
         env={
-            **os.environ,
-            "UV_PUBLISH_TOKEN": token,
+            **{
+                key: value
+                for key, value in os.environ.items()
+                if key
+                not in {
+                    "UV_PUBLISH_TOKEN",
+                    "PYPI_TOKEN",
+                    "UV_PUBLISH_USERNAME",
+                    "UV_PUBLISH_PASSWORD",
+                }
+            },
             "UV_HTTP_RETRIES": "0",
             "UV_HTTP_TIMEOUT": "60",
         },
