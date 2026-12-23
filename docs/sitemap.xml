@@ -46,6 +46,11 @@
         <changefreq>daily</changefreq>
     </url>
     <url>
+        <loc>https://code.twardoch.com/mcruft/guide/media/</loc>
+        <lastmod>2026-12-23</lastmod>
+        <changefreq>daily</changefreq>
+    </url>
+    <url>
         <loc>https://code.twardoch.com/mcruft/guide/troubleshooting/</loc>
         <lastmod>2026-12-23</lastmod>
         <changefreq>daily</changefreq>
@@ -92,6 +97,11 @@
     </url>
     <url>
         <loc>https://code.twardoch.com/mcruft/research/products/</loc>
+        <lastmod>2026-12-23</lastmod>
+        <changefreq>daily</changefreq>
+    </url>
+    <url>
+        <loc>https://code.twardoch.com/mcruft/research/products/batch-2/</loc>
         <lastmod>2026-12-23</lastmod>
         <changefreq>daily</changefreq>
     </url>

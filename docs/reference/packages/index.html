@@ -522,6 +522,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guide/media/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Video and audio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guide/mcp/" class="md-nav__link">
         
   
@@ -763,6 +791,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packages and engines
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -779,6 +825,47 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc">
+      
+        <li class="md-nav__item">
+  <a href="#adapters-without-a-pypi-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adapters without a PyPI project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -894,6 +981,36 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc">
+      
+        <li class="md-nav__item">
+  <a href="#adapters-without-a-pypi-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adapters without a PyPI project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -913,7 +1030,8 @@
 
 
 <h1 id="packages-and-engines">Packages and engines<a class="headerlink" href="#packages-and-engines" title="Permanent link">&para;</a></h1>
-<p>All twelve distributions use release version <strong>1.0.0</strong>. Adapter versions describe mcruft's
+<p>The core and adapters share one release version; bundles and the native wheel are versioned
+separately and stay at <strong>1.0.0</strong>. Adapter versions describe mcruft's
 integration; bundled CLI executable versions remain the upstream versions shown below.
 The core and adapters require Python 3.12+. Bundles/native wheels target macOS arm64.</p>
 <table>
@@ -987,6 +1105,64 @@ The core and adapters require Python 3.12+. Bundles/native wheels target macOS a
 </tr>
 </tbody>
 </table>
+<h2 id="adapters-without-a-pypi-project">Adapters without a PyPI project<a class="headerlink" href="#adapters-without-a-pypi-project" title="Permanent link">&para;</a></h2>
+<p>These install from the repository, for example
+<code>uv pip install "mcruft-wordcraft @ git+https://github.com/twardoch/mcruft#subdirectory=packages/mcruft_wordcraft"</code>.
+Each needs its product CLI. PNG pages also need <code>mcruft[pdf]</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Distribution</th>
+<th>Reads</th>
+<th>Tested with CLI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mcruft-wordcraft</code></td>
+<td>DOCX, ODT, RTF pages</td>
+<td>0.21.0</td>
+</tr>
+<tr>
+<td><code>mcruft-gridcraft</code></td>
+<td>XLSX printed pages</td>
+<td>0.20.0</td>
+</tr>
+<tr>
+<td><code>mcruft-figcraft</code></td>
+<td>FigCraft, <code>.fig</code> and Penpot frames</td>
+<td>0.21.0</td>
+</tr>
+<tr>
+<td><code>mcruft-cadcraft</code></td>
+<td>DXF and DWG model space and layouts</td>
+<td>0.22.1</td>
+</tr>
+<tr>
+<td><code>mcruft-lightcraft</code></td>
+<td>DNG, TIFF, WebP and AVIF photos</td>
+<td>0.23.0</td>
+</tr>
+<tr>
+<td><code>mcruft-filmcraft</code></td>
+<td>video and audio files</td>
+<td>0.21.1</td>
+</tr>
+<tr>
+<td><code>mcruft-effectcraft</code></td>
+<td>EffectCraft projects, as video</td>
+<td>0.26.0</td>
+</tr>
+<tr>
+<td><code>mcruft-soundcraft</code></td>
+<td>audio files</td>
+<td>0.21.0</td>
+</tr>
+</tbody>
+</table>
+<p><code>.fig</code> and DWG were tested only with files the ArtCraft tools wrote, not with files from Figma or
+AutoCAD. Raw support was tested with DNG only.</p>
+<h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <p>The native binding is registered by <code>mcruft-pdfcraft</code>; installing the binding alone does
 not install the unified engine adapter. CLI wheels provide an importable <code>BIN</code> path,
 not shell console scripts. Adapters locate that path automatically.</p>
