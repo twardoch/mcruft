@@ -74,6 +74,12 @@ class Frame:
 
         return set_text(self, text)
 
+    def set_image(self, path: Path | str) -> Report:
+        """Replace the picture with a PNG or JPEG file; the frame keeps its box."""
+        from .frames import set_image
+
+        return set_image(self, path)
+
 
 @dataclass
 class Page:

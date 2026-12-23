@@ -8,9 +8,10 @@ import mcruft
 import pytest
 from mcruft import EngineFailed, Frame, UnsupportedRoute
 from mcruft.engines import registry
-from mcruft.frames import check_edit, rotated_bounds, same_text
+from mcruft.frames import check_edit, check_layout, fills, rotated_bounds, same_text
 from mcruft_deckcraft import engine as deckcraft
 from mcruft_designcraft import engine as designcraft
+from PIL import Image
 
 from .fakes import Fake
 
@@ -22,7 +23,8 @@ class TextEngine(Fake):
 
     def __init__(self):
         super().__init__(
-            *[(op, "idml", "idml", "editable") for op in ("inspect", "frames", "set_text")]
+            *[(op, "idml", "idml", "editable") for op in ("inspect", "frames", "set_text")],
+            ("set_image", "idml", "idml", "editable"),
         )
 
     def inspect(self, path):
@@ -307,3 +309,118 @@ def test_designcraft_set_text_when_idml_has_notes_then_reports_loss(
         "set_text", source, tmp_path / "b.idml", policy="editable", page=1, frame="2", text="x"
     )
     assert [loss.kind for loss in report.losses if loss.kind == "unsupported"] == losses
+
+
+class ImageEngine(TextEngine):
+    """Keep one image frame, 40 by 20 points, whose picture is the text of the file."""
+
+    ids = ("p",)
+    width = 40.0
+
+    def frames(self, path, index):
+        width = self.width if path.read_text() != "old" else 40.0
+        return [Frame(id, "image", (0, 0, width, 20)) for id in self.ids]
+
+    def run(self, op, src, dst, *, policy, **opts):
+        with Image.open(opts["image"]) as image:
+            dst.write_text(f"{image.format} {image.size} {image.getpixel((0, 0))}")
+        return mcruft.Report(op, policy, self.name, "1", [dst])
+
+
+@pytest.fixture
+def picture(isolated, tmp_path):
+    engine = ImageEngine()
+    registry.register(engine)
+    source = tmp_path / "in.idml"
+    source.write_text("old")
+    return mcruft.open(source).pages[0], engine
+
+
+@pytest.mark.parametrize(
+    "size, orientation, result, losses",
+    [
+        ((80, 40), 1, "JPEG (80, 40)", []),
+        ((40, 80), 1, "JPEG (40, 80)", ["layout"]),
+        ((40, 80), 6, "PNG (80, 40)", []),
+    ],
+)
+def test_set_image_when_image_frame_then_replaces_upright_picture(
+    picture, tmp_path, size, orientation, result, losses
+):
+    page, _ = picture
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    Image.new("RGB", size, "white").save(tmp_path / "new.jpg", exif=exif)
+    (frame,) = page.load_frames()
+    report = frame.set_image(tmp_path / "new.jpg")
+    edited = page._document.assets[page.source["asset"]]
+    assert edited.path.read_text().startswith(result) and edited.role == "derived"
+    assert [loss.kind for loss in report.losses] == losses
+    assert (tmp_path / "in.idml").read_text() == "old"
+
+
+def test_set_image_when_input_or_frame_unusable_then_refused(picture, tmp_path):
+    page, engine = picture
+    good, bad = tmp_path / "good.png", tmp_path / "bad.png"
+    Image.new("RGB", (4, 2)).save(good)
+    bad.write_text("nope")
+    (frame,) = page.load_frames()
+    with pytest.raises(ValueError, match="not a PNG or JPEG"):
+        frame.set_image(bad)
+    with pytest.raises(FileNotFoundError):
+        frame.set_image(tmp_path / "missing.png")
+    with pytest.raises(UnsupportedRoute, match="Cannot set the text of a frame of kind image"):
+        frame.set_text("x")
+    with pytest.raises(ValueError, match="load_frames"):
+        Frame("p", "image", (0, 0, 1, 1)).set_image(good)
+    engine.width = 50.0
+    with pytest.raises(EngineFailed, match="change other frames"):
+        frame.set_image(good)
+    assert len(page._document.assets) == 1
+    engine.ids = ("p", "p")
+    with pytest.raises(UnsupportedRoute, match="Several frames"):
+        page.load_frames()[0].set_image(good)
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        [],
+        [Frame("2", "image", (0, 0, 1, 1), text="a")],
+        [Frame("1", "text", (0, 0, 1, 1), text="a")],
+        [Frame("1", "image", (0, 0, 1, 1), text="b")],
+        [Frame("1", "image", (0, 1, 1, 1), text="a")],
+    ],
+)
+def test_check_layout_when_anything_differs_then_fails(after):
+    before = [Frame("1", "image", (0, 0, 1, 1), text="a")]
+    check_layout(before, before)
+    with pytest.raises(EngineFailed):
+        check_layout(before, after)
+
+
+@pytest.mark.parametrize(
+    "degrees, size, same",
+    [(0, (2, 1), True), (90, (2, 1), True), (20, (1, 2), False), (45, (2, 1), False)],
+)
+def test_fills_when_frame_is_turned_then_compares_its_own_shape(degrees, size, same):
+    frame = Frame("1", "image", rotated_bounds(0, 0, 40, 20, degrees), degrees)
+    assert fills(size, frame) is same
+
+
+def test_set_image_commands_when_run_then_name_frame_and_embed(calls, tmp_path):
+    image = tmp_path / "new.png"
+    for engine, ext in ((deckcraft, "pptx"), (designcraft, "idml")):
+        engine.run(
+            "set_image",
+            tmp_path / f"a.{ext}",
+            tmp_path / f"b.{ext}",
+            policy="editable",
+            page=1,
+            frame="2",
+            image=image,
+        )
+    text = str(calls)
+    assert f'picture.change={{"path": "{image}", "ids": [2]}}' in text
+    assert 'slide.go={"index": 1}' in text
+    assert f'file.place={{"path": "{image}", "frame": 2, "embed": true}}' in text

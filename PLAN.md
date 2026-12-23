@@ -31,13 +31,11 @@ The MVP is released; its history is in `CHANGELOG.md`. This file holds remaining
   `engines` and `all` extras.
   Check: `./build.sh` writes 14 wheels and 14 sdists; `mcruft[engines]` installs from PyPI.
 
-## 2. Refresh the bundled CLIs
+## 2. Publish the refreshed bundled CLIs
 
-- The `-bin` wheels carry CLIs from 0.10 to 0.16, while 0.20 to 0.26 are current. Rebuilding them
-  redistributes new binaries, so check each product's licence files first.
-  Check: the adapter suites pass with `MCRUFT_<PRODUCT>_CLI` pointing into each new wheel.
-
-## 3. Frame write-back
-
-- Place edited content other than text back into the original asset (SPEC §7).
-  Check: an image edited in PhotoCraft replaces the picture on its slide and keeps its box.
+- The `-bin` wheels on PyPI carry CLIs from 0.10 to 0.16; 0.20 to 0.26 are current. Wheels with the
+  current ones build with `BUILD_ONLY=dist ./publish-binary.sh mcruft-<product>-bin 1.0.1` and pass the
+  adapter suites. All five products are MIT OR Apache-2.0 and may be redistributed with their notices;
+  PdfCraft's text recognition models are CC-BY-SA-4.0 and need the bundled attribution.
+- Publishing cannot be undone, so the maintainer runs the same command without `BUILD_ONLY`.
+  VectorCraft's wheel is at 95 of PyPI's 100 MiB: a larger release needs a higher limit from PyPI.

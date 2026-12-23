@@ -80,6 +80,7 @@ class DesigncraftEngine(CliEngine):
                 ("export_pages", src, "png", "fidelity"),
                 ("frames", src, src, "editable"),
                 ("set_text", src, src, "editable"),
+                ("set_image", src, src, "editable"),
             ]
         routes += [("inspect", ext, ext, "editable") for ext in FORMATS]
         return [Capability(*row, f"{self.PRODUCT}-cli {self.MIN_VERSION}") for row in routes]
@@ -152,14 +153,20 @@ class DesigncraftEngine(CliEngine):
                 f"{self.name}: the text of frame {frame} holds {', '.join(held)}, "
                 "which replacing it would delete"
             )
-        if src.suffix.lower() == ".idml" and has_notes(src):
-            report.losses.append(Loss("unsupported", "the document's editorial notes are dropped"))
         report.losses.append(Loss("effects", "new text takes the format of the old first run"))
         if sum(item.get("story") == story for item in items) > 1:
             report.losses.append(Loss("layout", "the text of all linked frames was replaced"))
+        self.edit(src, dst, "story.setText", {"story": story, "text": text}, report)
+
+    def edit(
+        self, src: Path, dst: Path, command: str, params: dict[str, Any], report: Report
+    ) -> None:
+        """Run one editing command and save in the source's format."""
+        if src.suffix.lower() == ".idml" and has_notes(src):
+            report.losses.append(Loss("unsupported", "the document's editorial notes are dropped"))
         save = "file.exportIdml" if dst.suffix.lower() == ".idml" else "file.save"
-        edit = "story.setText=" + json.dumps({"story": story, "text": text})
         target = f"{save}=" + json.dumps({"path": str(dst.absolute())})
+        edit = f"{command}=" + json.dumps(params)
         self.call(["run", "--in", src, "--cmd", edit, "--cmd", target], report)
 
     def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
@@ -168,6 +175,11 @@ class DesigncraftEngine(CliEngine):
         report = self.report(op, policy, [dst])
         if op == "set_text":
             self.set_text(src, dst, opts["frame"], opts["text"], report)
+            return report
+        if op == "set_image":
+            # Embedded, because the page's asset has to work without the image file.
+            image = {"path": str(opts["image"]), "frame": int(opts["frame"]), "embed": True}
+            self.edit(src, dst, "file.place", image, report)
             return report
         args: list[str | Path] = ["run", "--in", src]
         if op == "export_pages":

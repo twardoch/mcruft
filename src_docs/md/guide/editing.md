@@ -46,3 +46,14 @@ for frame in doc.pages[0].load_frames():
 The original file is never changed: the page switches to an edited copy, as with `edit_in`.
 All new text takes the format of the first characters it replaces. Frames inside a group are in
 `frame.children`.
+
+To replace a picture, give an image frame a PNG or JPEG file:
+
+```python
+for frame in doc.pages[0].load_frames():
+    if frame.kind == "image":
+        frame.set_image("retouched.png")
+```
+
+The frame keeps its place and size. If the new image has other proportions, DeckCraft stretches it and
+DesignCraft crops it; the report then has a `layout` loss.

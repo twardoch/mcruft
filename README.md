@@ -100,9 +100,9 @@ With `mcruft[mcp]` installed, an adapter's own engine object opens the product's
 
 ## Scope
 
-mcruft covers paged 2D documents, page-level editing handoffs and text changes in single
-frames (`page.load_frames()`, `frame.set_text()`). Video stills become pages and pages become
-video. Placing other content back into frames remains future work.
+mcruft covers paged 2D documents, page-level editing handoffs, and new text or
+pictures in single frames (`page.load_frames()`, `frame.set_text()`, `frame.set_image()`). Video
+stills become pages and pages become video.
 Reference-product file support is bounded by the engines, not full application compatibility.
 
 ## Develop

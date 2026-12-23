@@ -52,7 +52,7 @@ need suitable available backends. A page selection is a list of zero-based index
 
 `Asset` stores `id`, `path`, `media_type`, `sha256`, `role`, `derived_from` and `via`.
 Roles are `source`, `derived` and `preview`. `Frame` has `id`, `kind`,
-`bbox`, `rotation`, `text` and `children`; `frame.set_text(text)` returns a `Report`.
+`bbox`, `rotation`, `text` and `children`; `frame.set_text(text)` and `frame.set_image(path)` return a `Report`.
 `Media` has `id`, `asset`, `kind`
 and `duration_s`; see [Video and audio](../guide/media.md) for `doc.add_media`,
 `doc.keyframes_to_pages`, `doc.pages_to_keyframes` and `page.place_media`.

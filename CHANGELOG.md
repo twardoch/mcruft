@@ -6,6 +6,10 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Add `frame.set_image()`: replace the picture in a PPTX, DeckCraft, IDML or DesignCraft frame, for
+  example with a retouched copy.
+- `publish-binary.sh` bundles the signed upstream release instead of the installed CLI, adds every
+  upstream licence notice, and can build without uploading (`BUILD_ONLY=dist`).
 - Add adapters for WordCraft, GridCraft, FigCraft, CADCraft, LightCraft, EffectCraft and SoundCraft:
   DOCX, ODT, RTF, XLSX, `.fig`, Penpot, DXF, DWG, DNG, TIFF, WebP and AVIF files can become pages.
   They are not on PyPI yet; install them from the repository.

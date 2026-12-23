@@ -35,7 +35,7 @@ def test_declared_routes(tmp_path):
     inputs = {"pptx": src, "deckcraft": native, "png": png}
     exercised = set()
     for n, cap in enumerate(engine.capabilities()):
-        if cap.op in ("frames", "set_text", "place_media"):
+        if cap.op in ("frames", "set_text", "set_image", "place_media"):
             continue  # Covered by the frame and media tests.
         dst = tmp_path / f"route-{n}.{cap.dst}"
         if cap.op == "inspect":
@@ -90,7 +90,7 @@ def test_declared_routes(tmp_path):
     assert {
         (c.op, c.src, c.dst, c.policy)
         for c in engine.capabilities()
-        if c.op not in ("frames", "set_text", "place_media")
+        if c.op not in ("frames", "set_text", "set_image", "place_media")
     } <= exercised
     for ext, policy in (("pdf", "editable"), ("png", "fidelity")):
         report = engine.run("export_pages", src, tmp_path / f"all.{ext}", policy=policy)
@@ -170,3 +170,30 @@ def test_set_text_when_cleared_then_frame_is_empty(tmp_path):
     for text in ("", "\n", "Back\u2028again"):
         frame.set_text(text)
     assert "Back" in page.load_frames()[0].text
+
+
+@pytest.mark.parametrize("suffix", ["pptx", "deckcraft"])
+def test_set_image_when_picture_is_in_group_then_only_it_changes(tmp_path, suffix):
+    for name, color in (("red", "#ff0000"), ("blue", "#0000ff")):
+        Image.new("RGB", (80, 40), color).save(tmp_path / f"{name}.png")
+    deck = Presentation()
+    shapes = deck.slides.add_slide(deck.slide_layouts[6]).shapes
+    shapes.add_picture(str(tmp_path / "red.png"), Pt(50), Pt(50), Pt(200), Pt(100))
+    group = shapes.add_group_shape()
+    group.shapes.add_picture(str(tmp_path / "red.png"), Pt(300), Pt(50), Pt(200), Pt(100))
+    source = tmp_path / "in.pptx"
+    deck.save(source)
+    if suffix != "pptx":
+        mcruft.convert(source, tmp_path / f"in.{suffix}", policy="editable")
+        source = tmp_path / f"in.{suffix}"
+    page = mcruft.open(source).pages[0]
+    _, holder = page.load_frames()
+    (frame,) = holder.children
+    box = frame.bbox
+    assert frame.set_image(tmp_path / "blue.png").losses == []
+    assert frame.bbox == box
+    page.render(tmp_path / "out.png", dpi=72)
+    with Image.open(tmp_path / "out.png") as image:
+        colors = [image.convert("RGB").getpixel(point) for point in ((150, 100), (400, 100))]
+    assert colors[0][0] - colors[0][2] > 150, "the other picture must stay red"
+    assert colors[1][2] - colors[1][0] > 150, "the picture in the group must be blue"

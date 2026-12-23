@@ -1,16 +1,23 @@
 # this_file: packages/mcruft/src/mcruft/frames.py
-"""List the frames of a page and change their text through the engine that owns the format."""
+"""List the frames of a page and change their text or picture through the engine that owns the format."""
 
 import math
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from itertools import zip_longest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any, Literal
+
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .editing import edit_in
 from .engines import registry
 from .model import Frame, Page
 from .ops import owner
-from .report import EngineFailed, Report, UnsupportedRoute
+from .report import EngineFailed, Loss, Report, UnsupportedRoute
+
+ORIENTATION = 0x0112  # EXIF tag
 
 
 def rotated_bounds(
@@ -74,29 +81,46 @@ def load_frames(page: Page) -> list[Frame]:
     return page.frames
 
 
-def set_text(frame: Frame, text: str) -> Report:
-    """Replace a frame's text in a derived copy of the asset, which becomes the page's source."""
+def check_layout(before: list[Frame], after: list[Frame]) -> None:
+    """Accept a new image only if every frame kept its id, kind, place and text."""
+    for was, now in zip_longest(walk(before), walk(after)):
+        if (
+            not (was and now and was.id == now.id and was.kind == now.kind)
+            or not same_text(was.text, now.text)
+            or any(abs(a - b) > 0.5 for a, b in zip(was.bbox, now.bbox, strict=True))
+        ):
+            raise EngineFailed("Replacing the image would also change other frames on the page")
+
+
+def edit_frame(
+    frame: Frame,
+    kind: Literal["text", "image"],
+    check: Callable[[list[Frame], list[Frame]], None],
+    **opts: Any,
+) -> Report:
+    """Run `set_text` or `set_image` on a derived copy, which becomes the page's source."""
     page: Page | None = getattr(frame, "_page", None)
     if page is None or not any(frame is known for known in walk(page.frames)):
         raise ValueError("Frame is not loaded; call page.load_frames() again")
-    if frame.kind != "text":
-        raise UnsupportedRoute(f"Cannot set the text of a frame of kind {frame.kind}")
+    if frame.kind != kind:
+        raise UnsupportedRoute(f"Cannot set the {kind} of a frame of kind {frame.kind}")
     fmt, index = owner(page).assets[page.source["asset"]].path.suffix[1:], page.source["index"]
-    engine, _ = registry.route("set_text", fmt, fmt, "editable")
+    op = f"set_{kind}"
+    engine, _ = registry.route(op, fmt, fmt, "editable")
     loaded = page.frames
     with edit_in(page, engine.name) as path:
         before = engine.frames(path, index)
         pairs = list(zip_longest(walk(before), walk(loaded)))
         if not all(a and b and a.id == b.id and same_text(a.text, b.text) for a, b in pairs):
             raise ValueError("The frames changed since page.load_frames(); call it again")
-        staged = path.with_name(f"{path.stem}-text{path.suffix}")
+        staged = path.with_name(f"{path.stem}-{kind}{path.suffix}")
         try:
             report = engine.run(
-                "set_text", path, staged, policy="editable", page=index, frame=frame.id, text=text
+                op, path, staged, policy="editable", page=index, frame=frame.id, **opts
             )
             # Some CLIs succeed without changing anything, so read the page back.
             after = engine.frames(staged, index)
-            check_edit(before, after, frame.id, text)
+            check(before, after)
             os.replace(staged, path)
         finally:
             staged.unlink(missing_ok=True)
@@ -105,4 +129,43 @@ def set_text(frame: Frame, text: str) -> Report:
     for item, fresh in zip(walk(loaded), walk(after), strict=True):
         item.bbox, item.rotation, item.text = fresh.bbox, fresh.rotation, plain(fresh.text)
     report.outputs = [owner(page).assets[page.source["asset"]].path]
+    return report
+
+
+def set_text(frame: Frame, text: str) -> Report:
+    """Replace a frame's text in a derived copy of the asset."""
+    return edit_frame(
+        frame, "text", lambda before, after: check_edit(before, after, frame.id, text), text=text
+    )
+
+
+def fills(size: tuple[int, int], frame: Frame) -> bool:
+    """Tell whether an image has the proportions of a frame, from the frame's rotated bounds."""
+    angle = math.radians(frame.rotation)
+    cos, sin = abs(math.cos(angle)), abs(math.sin(angle))
+    if abs(cos - sin) < 0.05:
+        return False  # Near 45 degrees the bounds are square, whatever the frame's shape.
+    width, height = size[0] * cos + size[1] * sin, size[0] * sin + size[1] * cos
+    return math.isclose(width * frame.bbox[3], height * frame.bbox[2], rel_tol=0.01)
+
+
+def set_image(frame: Frame, path: Path | str) -> Report:
+    """Replace the picture in an image frame, which keeps its box, in a derived copy."""
+    page: Page | None = getattr(frame, "_page", None)
+    if page and [item.id for item in walk(page.frames)].count(frame.id) > 1:
+        raise UnsupportedRoute(f"Several frames on the page have the id {frame.id}")
+    with TemporaryDirectory(prefix="mcruft-image-") as directory:
+        try:
+            with Image.open(path, formats=("PNG", "JPEG")) as image:
+                upright = ImageOps.exif_transpose(image)
+                size = upright.size
+                # DeckCraft ignores the EXIF orientation and DesignCraft applies it.
+                if image.getexif().get(ORIENTATION, 1) != 1:
+                    path = Path(directory) / "upright.png"
+                    upright.save(path, icc_profile=image.info.get("icc_profile"))
+        except UnidentifiedImageError as exc:
+            raise ValueError(f"{path} is not a PNG or JPEG image") from exc
+        report = edit_frame(frame, "image", check_layout, image=Path(path).absolute())
+    if not fills(size, frame):
+        report.losses.append(Loss("layout", "the image is stretched or cropped to fill the frame"))
     return report

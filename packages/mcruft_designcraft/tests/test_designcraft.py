@@ -27,7 +27,7 @@ def test_declared_routes_and_page_base(tmp_path):
     inputs = {"idml": idml, "designcraft": native}
     exercised = set()
     for n, cap in enumerate(engine.capabilities()):
-        if cap.op in ("frames", "set_text"):
+        if cap.op in ("frames", "set_text", "set_image"):
             continue  # Covered by the frame tests below.
         dst = tmp_path / f"route-{n}.{cap.dst}"
         if cap.op == "inspect":
@@ -60,7 +60,7 @@ def test_declared_routes_and_page_base(tmp_path):
     assert {
         (c.op, c.src, c.dst, c.policy)
         for c in engine.capabilities()
-        if c.op not in ("frames", "set_text")
+        if c.op not in ("frames", "set_text", "set_image")
     } <= exercised
     # Compare the CLI's all-pages render with individual pages: --page is 0-based.
     all_dir = tmp_path / "reference"
@@ -165,3 +165,24 @@ def test_set_text_when_story_has_table_then_refused_and_document_unchanged(tmp_p
     with pytest.raises(UnsupportedRoute, match="table"):
         loaded.set_text("x")
     assert len(doc.assets) == 1
+
+
+@pytest.mark.parametrize("suffix", ["idml", "designcraft"])
+def test_set_image_when_frame_has_picture_then_replaces_and_embeds_it(tmp_path, suffix):
+    for name, color, size in (("red", "#ff0000", (80, 40)), ("blue", "#0000ff", (40, 80))):
+        Image.new("RGB", size, color).save(tmp_path / f"{name}.png")
+    source = tmp_path / f"in.{suffix}"
+    save = "file.exportIdml" if suffix == "idml" else "file.save"
+    red = {"path": str(tmp_path / "red.png"), "embed": True, "spread": 0, "x": 50, "y": 50}
+    commands = [("file.place", red | {"width": 200}), (save, {"path": str(source)})]
+    args = [arg for name, value in commands for arg in ("--cmd", f"{name}={json.dumps(value)}")]
+    run_cli([engine.binary(), "run", *args])
+    page = mcruft.open(source).pages[0]
+    (frame,) = page.load_frames()
+    assert frame.kind == "image"
+    assert [loss.kind for loss in frame.set_image(tmp_path / "blue.png").losses] == ["layout"]
+    (tmp_path / "blue.png").unlink()  # The edited document must not need it.
+    page.render(tmp_path / "out.png", dpi=72)
+    with Image.open(tmp_path / "out.png") as image:
+        red_, _, blue = image.convert("RGB").getpixel((150, 100))
+    assert blue - red_ > 150

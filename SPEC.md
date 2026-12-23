@@ -347,8 +347,14 @@ the editorial notes of IDML files (Loss `unsupported`). Both engines give all ne
 `effects`); text linked through several DesignCraft frames is replaced as a whole (Loss `layout`).
 Loaded frames are refreshed afterwards. Any other edit empties `page.frames`.
 
-Frame-level write-back into the original asset (placing edited content back with
-`insert.picture`, `file.place` or `page_add_image`) is designed but deferred.
+`frame.set_image(path)` puts a PNG or JPEG file, for example one edited in PhotoCraft, into an image
+frame in the same way (`picture.change`, `file.place`). The frame keeps its id, box and rotation;
+mcruft raises `EngineFailed` if any frame on the page moved or changed. The image is embedded, and
+turned upright first if it has an EXIF orientation, which the engines treat differently. The old crop
+is discarded: DeckCraft stretches the new image to the frame and DesignCraft fills the frame and crops
+(Loss `layout` when the proportions differ, or when the frame is turned by about 45 degrees and they
+cannot be told). Vector, media, table and group frames cannot be written back, because neither
+engine has a command that replaces them in place.
 
 ## 8. Time-based media
 
@@ -388,9 +394,10 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
     `mcruft-<product>-bin`.
   - `mcruft-<product>-bin`, a separate distribution: a platform wheel containing
     `mcruft_<product>_bin/bin/<product>-cli`, thinned to one architecture, plus a NOTICE, and the
-    product's LICENSE and ATTRIBUTION when `--license-dir` supplies them (the builder warns otherwise).
-  - The MVP builds `macosx_11_0_arm64` only. The arm64 VectorCraft wheel is about 54 MB, under
-    PyPI's 100 MB default file limit; a universal one would not be.
+    product's licence notices. `publish-binary.sh` takes the CLI from the signed upstream release and
+    the notices from both that release and its source tag, because neither has all of them.
+  - The MVP builds `macosx_11_0_arm64` only. With current CLIs the wheels take 45 to 95 MiB, under PyPI's
+    100 MiB default file limit; VectorCraft is the largest and leaves little room to grow.
 
 - **Native binding.** Pin every crate from one repo to the commit of the release tag that matches
   the installed CLI. Link only model, format, render and pdf-level crates. Copy only the `hayro`
