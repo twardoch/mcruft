@@ -155,17 +155,30 @@ def set_image(frame: Frame, path: Path | str) -> Report:
     if page and [item.id for item in walk(page.frames)].count(frame.id) > 1:
         raise UnsupportedRoute(f"Several frames on the page have the id {frame.id}")
     with TemporaryDirectory(prefix="mcruft-image-") as directory:
+        source = path
         try:
             with Image.open(path, formats=("PNG", "JPEG")) as image:
                 upright = ImageOps.exif_transpose(image)
                 size = upright.size
                 # DeckCraft ignores the EXIF orientation and DesignCraft applies it.
                 if image.getexif().get(ORIENTATION, 1) != 1:
-                    path = Path(directory) / "upright.png"
-                    upright.save(path, icc_profile=image.info.get("icc_profile"))
+                    # PNG cannot hold the CMYK colours of print photos.
+                    suffix = "jpg" if upright.mode == "CMYK" else "png"
+                    path = Path(directory) / f"upright.{suffix}"
+                    profile = image.info.get("icc_profile")
+                    upright.save(path, icc_profile=profile, quality=95, subsampling=0)
         except UnidentifiedImageError as exc:
-            raise ValueError(f"{path} is not a PNG or JPEG image") from exc
+            raise ValueError(f"{source} is not a PNG or JPEG image") from exc
+        except (OSError, Image.DecompressionBombError) as exc:
+            if getattr(exc, "errno", None) is not None:
+                raise  # A missing or unreadable file, rather than a damaged image.
+            raise ValueError(f"Cannot read the image {source}: {exc}") from exc
         report = edit_frame(frame, "image", check_layout, image=Path(path).absolute())
-    if not fills(size, frame):
-        report.losses.append(Loss("layout", "the image is stretched or cropped to fill the frame"))
+    # Engines disagree on whether boxes in a rotated group include its rotation.
+    turned = page is not None and any(
+        group.rotation and any(frame is child for child in walk(group.children))
+        for group in walk(page.frames)
+    )
+    if turned or not fills(size, frame):
+        report.losses.append(Loss("layout", "the image may be stretched or cropped to fill"))
     return report

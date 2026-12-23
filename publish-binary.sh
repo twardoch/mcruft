@@ -30,6 +30,7 @@ fetch_cli() {
   mkdir "$WORK/licenses"
   mv "$WORK/unzipped/$product-cli-${tag#v}-macos-universal" "$WORK/licenses/release"
   mv "$WORK/licenses/release/$product-cli" "$WORK/"
+  codesign --verify --strict "$WORK/$product-cli"
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" --filter=blob:none --sparse \
     "https://github.com/$upstream" "$WORK/source"
   git -C "$WORK/source" sparse-checkout add licenses

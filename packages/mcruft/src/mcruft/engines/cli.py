@@ -61,6 +61,19 @@ def pixel_scale(dpi: float) -> float:
     return dpi / 72
 
 
+def json_values(output: str) -> list[Any]:
+    """Parse output that is one JSON document or has one per line, skipping other lines."""
+    values = []
+    for part in (output, *output.split("\n")):  # JSON may hold other line separators
+        try:
+            values.append(json.loads(part))
+        except json.JSONDecodeError:
+            continue  # Some CLIs print human-readable progress instead of JSON.
+        if part is output:
+            break
+    return values
+
+
 def json_warnings(value: Any) -> list[str]:
     """Collect warning lists nested anywhere in a CLI's JSON result."""
     if isinstance(value, list):
@@ -136,11 +149,8 @@ class CliEngine(Engine):
             raise EngineUnavailable(f"Missing {self.PRODUCT}-cli")
         result = run_cli([binary, *args])
         if report is not None:
-            for line in result.stdout.split("\n"):  # JSON may hold other line separators
-                try:
-                    report.warnings.extend(json_warnings(json.loads(line)))
-                except json.JSONDecodeError:
-                    pass  # Some CLIs print human-readable progress instead of JSON.
+            for value in json_values(result.stdout):
+                report.warnings.extend(json_warnings(value))
             report.warnings.extend(
                 line.removeprefix("warning: ")
                 for line in result.stderr.splitlines()

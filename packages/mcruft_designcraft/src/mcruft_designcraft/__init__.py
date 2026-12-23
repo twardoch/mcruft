@@ -169,8 +169,16 @@ class DesigncraftEngine(CliEngine):
         steps = [(command, params), (save, {"path": str(dst.absolute())})]
         # Images and long texts do not fit on a command line.
         script = dst.with_name(f"{dst.stem}.script")
+        lines = []
+        for name, values in steps:
+            # `$` starts a reference to an earlier result; `$$` is the character itself.
+            literal = {
+                key: value.replace("$", "$$") if isinstance(value, str) else value
+                for key, value in values.items()
+            }
+            lines.append(json.dumps({"command": name, "params": literal}))
         try:
-            script.write_text("\n".join(json.dumps({"command": c, "params": p}) for c, p in steps))
+            script.write_text("\n".join(lines))
             self.call(["script", script, "--in", src], report)
         finally:
             script.unlink(missing_ok=True)

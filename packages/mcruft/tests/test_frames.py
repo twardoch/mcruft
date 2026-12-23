@@ -347,6 +347,7 @@ def picture(isolated, tmp_path):
         ((80, 40), 1, "JPEG (80, 40)", []),
         ((40, 80), 1, "JPEG (40, 80)", ["layout"]),
         ((40, 80), 6, "PNG (80, 40)", []),
+        ((40, 80), 106, "JPEG (80, 40)", []),  # 100 more: in CMYK
     ],
 )
 def test_set_image_when_image_frame_then_replaces_upright_picture(
@@ -354,8 +355,10 @@ def test_set_image_when_image_frame_then_replaces_upright_picture(
 ):
     page, _ = picture
     exif = Image.Exif()
-    exif[0x0112] = orientation
-    Image.new("RGB", size, "white").save(tmp_path / "new.jpg", exif=exif)
+    exif[0x0112] = orientation % 100
+    Image.new("CMYK" if orientation > 100 else "RGB", size, "white").save(
+        tmp_path / "new.jpg", exif=exif
+    )
     (frame,) = page.load_frames()
     report = frame.set_image(tmp_path / "new.jpg")
     edited = page._document.assets[page.source["asset"]]
@@ -431,3 +434,36 @@ def test_set_image_commands_when_run_then_name_frame_and_embed(calls, tmp_path):
     assert f'picture.change={{"path": "{image}", "ids": [2]}}' in deck
     params = {"base64": "AA==", "name": "new.png", "frame": 2}
     assert design[1] == {"command": "file.place", "params": params}
+
+
+def test_set_image_when_image_damaged_or_too_large_then_value_error(picture, tmp_path, monkeypatch):
+    page, _ = picture
+    (frame,) = page.load_frames()
+    path = tmp_path / "new.jpg"
+    Image.effect_noise((60, 60), 90).save(path)
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
+    with pytest.raises(ValueError, match="new.jpg.*decompression bomb"):
+        frame.set_image(path)
+    monkeypatch.undo()
+    path.write_bytes(path.read_bytes()[:900])
+    with pytest.raises(ValueError, match="Cannot read the image"):
+        frame.set_image(path)
+
+
+def test_set_image_when_in_rotated_group_then_warns_of_layout(picture, tmp_path, monkeypatch):
+    page, engine = picture
+    child = Frame("p", "image", (0, 0, 40, 20), 90)
+    monkeypatch.setattr(
+        engine, "frames", lambda *_: [Frame("g", "group", (0, 0, 9, 9), 90, children=[child])]
+    )
+    Image.new("RGB", (80, 40)).save(tmp_path / "new.png")
+    (group,) = page.load_frames()
+    report = group.children[0].set_image(tmp_path / "new.png")
+    assert [loss.kind for loss in report.losses] == ["layout"]
+
+
+def test_designcraft_edit_when_text_has_dollars_then_they_are_escaped(calls, tmp_path):
+    source, target = tmp_path / "a.idml", tmp_path / "b$1.idml"
+    designcraft.run("set_text", source, target, policy="editable", page=1, frame="2", text="$0.99")
+    assert calls[-1][1]["params"] == {"story": 7, "text": "$$0.99"}
+    assert calls[-1][2]["params"]["path"].endswith("b$$1.idml")

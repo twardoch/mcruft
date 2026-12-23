@@ -33,9 +33,9 @@ The MVP is released; its history is in `CHANGELOG.md`. This file holds remaining
 
 ## 2. Publish the refreshed bundled CLIs
 
-- The `-bin` wheels on PyPI carry CLIs from 0.10 to 0.16; 0.20 to 0.26 are current. Wheels with the
+- The `-bin` wheels on PyPI carry CLIs from 0.10 to 0.16; 0.20 to 0.27 are current. Wheels with the
   current ones build with `BUILD_ONLY=dist ./publish-binary.sh mcruft-<product>-bin 1.0.1` and pass the
   adapter suites. All five products are MIT OR Apache-2.0 and may be redistributed with their notices;
   PdfCraft's text recognition models are CC-BY-SA-4.0 and need the bundled attribution.
 - Publishing cannot be undone, so the maintainer runs the same command without `BUILD_ONLY`.
-  VectorCraft's wheel is at 95 of PyPI's 100 MiB: a larger release needs a higher limit from PyPI.
+  VectorCraft's wheel is at 96 of PyPI's 100 MiB: a larger release needs a higher limit from PyPI.

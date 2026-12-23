@@ -10,7 +10,7 @@ Done:
 
 - Every item of the previous `TODO.md`: page numbers on losses, translated library errors, outlining of
   documents without text, concurrent engine probing, frames with `set_text` and `set_image`, media, batch-2 adapters.
-- Four independent reviews (the released code and each round of fixes and features); all their
+- Five independent reviews (the released code and each round of fixes and features); all their
   findings are fixed. The most serious one exposed hidden PDF layers in every PDF export.
 - Bundled CLI wheels rebuilt from current releases with complete licence notices; licences checked.
 

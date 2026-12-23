@@ -502,3 +502,12 @@ def test_run_cli_when_reason_is_on_stdout_then_error_shows_it(tmp_path):
     tool.chmod(0o755)
     with pytest.raises(EngineFailed, match="unsupported media"):
         cli.run_cli([tool])
+
+
+@pytest.mark.parametrize("indent", [None, 2])
+def test_json_values_when_document_spans_lines_then_warnings_are_found(indent):
+    output = json.dumps({"results": [{"warnings": ["linked, not embedded"]}]}, indent=indent)
+    assert [cli.json_warnings(value) for value in cli.json_values(output)] == [
+        ["linked, not embedded"]
+    ]
+    assert cli.json_values('working\n{"a": 1}\n[2]\n') == [{"a": 1}, [2]]

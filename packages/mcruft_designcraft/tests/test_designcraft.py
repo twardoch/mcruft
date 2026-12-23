@@ -145,8 +145,10 @@ def test_frames_when_text_has_soft_return_then_reads_and_edits_it(tmp_path, suff
     page = mcruft.open(source).pages[0]
     (loaded,) = page.load_frames()
     assert loaded.text == "one\u2028two"
-    loaded.set_text("three\u2028four")
-    assert page.load_frames()[0].text == "three\u2028four"
+    for text in ("$0.99", "US$$100 ${a} $last", "three\u2028four"):
+        loaded.set_text(text)
+        assert page.load_frames()[0].text == text
+        (loaded,) = page.frames
 
 
 def test_set_text_when_story_has_table_then_refused_and_document_unchanged(tmp_path):
