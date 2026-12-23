@@ -99,9 +99,7 @@ Reference-product file support is bounded by the engines, not full application c
 
 ```bash
 uv sync --locked --all-packages --all-extras
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest -q
+source lib/guard.sh && run_gates   # lint, format, types, tests with 100% coverage
 ./build.sh
 ```
 

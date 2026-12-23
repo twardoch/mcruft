@@ -13,6 +13,3 @@ every current upstream release. The user guides and route matrix describe the su
 - [Vendor lessons](vendors.md)
 - [Conversion probe](conversion-probe.md)
 - [Wheel and second probe](wheels-and-probe-2.md)
-
-Historical publication handoffs and JSON evidence remain in the source tree under
-`src_docs/md/handoffs/`; they describe earlier 0.1.x releases.

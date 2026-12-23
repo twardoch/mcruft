@@ -6,12 +6,32 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
-- Add lifecycle script help and safe release/build/publish previews, refuse dirty
-  publication dispatch, and require GitHub Actions Trusted Publishing for the
-  hash-checked recovery uploader instead of permanent PyPI tokens.
-- Document publisher registration for all twelve distributions.
-- Verify all twelve active PyPI Trusted Publishers against authenticated project
-  settings; no registration changes were required.
+- Fix DesignCraft PDF export losing repeated pages (`pages=[2, 0, 2]`) with current CLIs.
+- Fix VectorCraft editable PDFs silently losing the embedded native document with current
+  CLIs, which only keep it on request.
+- Type-check all packages with `mypy --strict` and ship `py.typed`, so your type checker sees
+  mcruft's annotations. `Page.source` is now described by the `PageSource` typed dict.
+- Document every public class and function in the source.
+- Raise `UnsupportedRoute` instead of `TypeError` for a presentation without a slide size.
+- Write package manifests with normal file permissions instead of owner-only.
+- Reach 100% line and branch coverage without needing any product CLI, and enforce it. CI and
+  the release workflow now run the same gates.
+- Make GitHub Actions the only release builder, so GitHub and PyPI carry identical files, and
+  take release notes from this changelog.
+- Remove the unused recovery uploader (dispatch `release.yml` again for the same tag instead)
+  and the 0.1.x and 1.0.0 publication records.
+
+## v1.0.2 (2026-12-14)
+
+- Add lifecycle script help and safe release/build/publish previews, and refuse to publish
+  from a dirty checkout.
+- Document publisher registration for all twelve distributions and verify the active
+  PyPI Trusted Publishers against the project settings.
+
+## v1.0.1 (2026-11-17)
+
+- Publish the six core and adapter packages, and the binary wheels, through PyPI Trusted
+  Publishing instead of permanent tokens.
 
 ## v1.0.0 (2026-11-07)
 

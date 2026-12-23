@@ -194,6 +194,13 @@ through, for example CMYK conversion of RGB images.
 
 ### 5.2 Document export pipeline
 
+Adapters keep these guarantees whatever the installed CLI's defaults are:
+
+- Page selections keep their order and duplicates. Where a CLI drops duplicates (DesignCraft,
+  VectorCraft), the adapter exports each page once or singly and assembles the PDF with pypdf.
+- Editable PDFs from VectorCraft embed the native document. CLIs that no longer do so by
+  default get `--preserve-editing`; a partial selection cannot carry it and yields a warning.
+
 `doc.export(path, policy=…)` over pages from several assets proceeds as follows:
 
 1. Group consecutive pages by source asset.
@@ -314,16 +321,15 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
   MCP and the PdfCraft native extension. The installer uses `--no-config` to bypass
   source-workspace exclusions for unpublished binary/native wheels.
 
-- **Release tooling.** All twelve distributions use the 1.0.0 release version. Six pure-Python workspace packages share canonical `vMAJOR.MINOR.PATCH`
+- **Release tooling.** Six pure-Python workspace packages share canonical `vMAJOR.MINOR.PATCH`
   tags and generated hatch-vcs version files. Clean-tree gates precede a changelog stamp and
-  gitnextver commit/tag/push, then GitHub assets and optional PyPI uploads. Bundled CLI wheels
+  gitnextver commit/tag/push; the tag makes GitHub Actions build once and send the same
+  files to the GitHub release and PyPI. Bundled CLI wheels
   and the native crate are built separately on macOS arm64; the CLI builder accepts
   an explicit packaging version while recording the unchanged upstream executable version.
 
-- **Publication recovery.** `tools/resume_publish.py` previews a stable release's six
-  pure-Python wheels and sdists, checks existing PyPI hashes, and requires `--publish`
-  to upload missing artifacts. It never builds or versions packages, refuses hash
-  conflicts, disables automatic HTTP retries and verifies publication afterward.
+- **Publication recovery.** `release.yml` can be dispatched again for an existing tag. It
+  skips files PyPI already has, so an interrupted upload resumes without a new version.
 
 ## 10. Out of scope for the MVP
 

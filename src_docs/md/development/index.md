@@ -8,13 +8,13 @@ Clone [twardoch/mcruft](https://github.com/twardoch/mcruft), then:
 
 ```bash
 uv sync --locked --all-packages --all-extras
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest -q
+source lib/guard.sh && run_gates
 ./build.sh
 ```
 
-Product tests use real CLIs when available and write into temporary directories.
+`run_gates` checks lint, formatting, strict types and the tests, which must cover every line
+and branch. Product tests use real CLIs when available and write into temporary directories;
+the same adapters are also tested against a fake CLI, so the gates pass without any.
 The core build makes six wheels and six sdists. Native and binary artifacts are separate;
 they are not rebuilt by the Linux release workflow.
 
@@ -37,9 +37,9 @@ Pull requests build without publishing. Generated output is not the editing sour
 ## Releases
 
 The six pure-Python packages derive their version from Git tags through hatch-vcs.
-`./release.sh major` runs the gates, stamps the changelog and uses gitnextver to commit,
+`./release.sh [patch|minor|major]` runs the gates, stamps the changelog and uses gitnextver to commit,
 tag and push. `./publish.sh [vX.Y.Z]` dispatches the release workflow, which creates the tag.
-Either tag runs `.github/workflows/release.yml`: gates, build, GitHub release, then PyPI
+Use one or the other: a pushed tag already publishes. Either tag runs `.github/workflows/release.yml`: gates, build, GitHub release, then PyPI
 through trusted publishing (OIDC, no token).
 
 The `-bin` and native wheels are built locally (macOS arm64). `./publish-binary.sh <package> [version]` builds one, attaches it to a draft GitHub release and dispatches
@@ -52,11 +52,8 @@ arm64. Package versions can differ from the embedded upstream CLI version, recor
 NOTICE. Preserve upstream licence files with `--license-dir`. Inspect metadata, hashes
 and an isolated install before publication. Never overwrite a published version's bytes.
 
-`tools/resume_publish.py` previews hash-checked recovery for the six core/engine packages;
-it does not build native or CLI artifacts. Local previews remain credential-free.
-`--publish` now requires GitHub Actions OIDC and `uv publish --trusted-publishing always`;
-permanent-token fallback is disabled. Stop on a registry rate limit and preserve
-exact artifacts for a later attempt.
+If an upload is interrupted, run `./publish.sh vX.Y.Z` again with the same tag. The workflow
+skips files PyPI already has.
 
 Register every distribution on its PyPI Publishing page (new projects use
 [account publishing](https://pypi.org/manage/account/publishing/)). Owner `twardoch`,

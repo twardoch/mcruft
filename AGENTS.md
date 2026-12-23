@@ -6,7 +6,7 @@ The brief is `../issues/101.md`. Read it before planning anything.
 
 - Put project deliverables inside this `mcruft/` repo. The parent `mcruft-project/` is not under version control; vendor repositories have independent histories.
 - `../vendors/*` is reference material only. Never path-import from it or path-depend on it. Depend on pinned git revisions instead.
-- `README.md` still says "artcruft". The name is **mcruft**: the metapackage is `mcruft`, and each product gets `mcruft_<product>`. Don't use ArtCraft product names or trademarks as branding.
+- The name is **mcruft**: the metapackage is `mcruft`, and each product gets `mcruft_<product>`. Don't use ArtCraft product names or trademarks as branding.
 
 ## Landmines
 
@@ -36,6 +36,12 @@ The brief is `../issues/101.md`. Read it before planning anything.
 - `gemini-api` is billed per token. Use it only when the others can't do the job.
 - For research, use `nlm` (NotebookLM) and `gdr` (Google Deep Research).
 - Many of the configured MCP search servers are pay-per-use. Prefer the ones included in a subscription.
+
+## Checks
+
+- `source lib/guard.sh && run_gates` runs lint, format, `mypy --strict` and the tests with 100% branch coverage. CI and the release workflow run the same function.
+- CI has no product CLIs. Cover adapter code in `packages/mcruft/tests/test_adapter_commands.py` (fake CLI); the per-product suites check the real binaries and are skipped where those are missing.
+- Pushing a `vX.Y.Z` tag publishes to PyPI. Use either `./release.sh` or `./publish.sh`, never both for one release.
 
 ## Task constraints
 

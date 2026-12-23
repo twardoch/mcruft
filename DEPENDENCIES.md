@@ -14,7 +14,8 @@ this_file: DEPENDENCIES.md
 | psd-tools (`psd` or `libs` extra)        | Inspect PSD canvas dimensions and resolution without a CLI                          |
 | mcp (optional extra)                     | Official SDK stdio client                                                           |
 | hatchling + hatch-vcs                    | Pure Python builds and repository-derived versions                                  |
-| pytest + ruff (dev group)                | Offline tests, lint and formatting                                                  |
+| pytest + pytest-cov (dev group)          | Offline tests and branch coverage                                                   |
+| ruff + mypy (dev group)                  | Lint, formatting and strict type checks                                             |
 | maturin + PyO3 (optional native project) | Build abi3-py312 Rust extension                                                     |
 | pdfcraft-cos + pdfcraft-organize         | Native page count/extract/combine                                                   |
 
@@ -25,7 +26,7 @@ workspace. CLI binary wheels are separate optional distributions and perform no 
 The workspace excludes unpublished binary/native wheels for source development.
 The installer uses `--no-config` to honour all dependencies. Each package exposes
 an `all` extra; `mcruft[all]` includes the five CLI bundles and PdfCraft native binding.
-VectorCraft and PdfCraft declare their direct `pypdf` imports as package dependencies.
+VectorCraft, DesignCraft and PdfCraft declare their direct `pypdf` imports as package dependencies.
 
 ## Documentation build
 

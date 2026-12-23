@@ -7,8 +7,6 @@ repo_name: twardoch/mcruft
 edit_uri: edit/main/src_docs/md/
 docs_dir: md
 site_dir: ../docs
-exclude_docs: |
-  handoffs/
 not_in_nav: |
   workflow.md
   research/conversion-probe.md
