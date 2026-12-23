@@ -1,6 +1,7 @@
 # this_file: packages/mcruft/src/mcruft/engines/registry.py
 """Engine discovery and capability-based routing."""
 
+from concurrent.futures import ThreadPoolExecutor
 from errno import ENOENT
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -61,13 +62,14 @@ def inspect_file(path: Path) -> list[tuple[float, float]]:
 
 def engines() -> list[EngineInfo]:
     """Describe every known engine; one that fails its probe is reported unavailable."""
-    result = []
-    for engine in discover():
+
+    def describe(engine: Engine) -> EngineInfo:
         try:
             available, version = engine.available(), engine.version()
         except McruftError:
             available, version = False, None
-        result.append(
-            EngineInfo(engine.name, engine.kind, available, version, engine.capabilities())
-        )
-    return result
+        return EngineInfo(engine.name, engine.kind, available, version, engine.capabilities())
+
+    # The first launch of a large CLI can take seconds, so ask all of them at once.
+    with ThreadPoolExecutor() as pool:
+        return list(pool.map(describe, discover()))

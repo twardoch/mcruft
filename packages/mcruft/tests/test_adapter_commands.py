@@ -16,6 +16,7 @@ from mcruft_pdfcraft import engine as pdfcraft
 from mcruft_photocraft import engine as photocraft
 from mcruft_vectorcraft import engine as vectorcraft
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject
 
 
 def write_pdf(path, widths):
@@ -331,3 +332,15 @@ def test_vectorcraft_when_png_then_scales_and_reports_raster_loss(fake_cli, tmp_
 def test_parse_version_when_absent_then_fails():
     with pytest.raises(EngineFailed, match="No version number"):
         cli.parse_version("usage: tool")
+
+
+def test_vectorcraft_when_layered_pdf_is_outlined_then_reports_dropped_layers(fake_cli, tmp_path):
+    src, dst = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(50, 50)
+    layers = DictionaryObject({NameObject("/OCGs"): ArrayObject()})
+    writer.root_object[NameObject("/OCProperties")] = layers
+    writer.write(src)
+    write_pdf(dst, [50])
+    report = vectorcraft.run("outline_text", src, dst, policy="fidelity")
+    assert [loss.kind for loss in report.losses] == ["unsupported", "layout"]

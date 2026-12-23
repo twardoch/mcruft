@@ -16,7 +16,7 @@ from .model import Document, Page
 from .report import EngineFailed, Loss, PackageError, Policy, Report, UnsupportedRoute
 
 # Sources that only have a fidelity route to PDF.
-RASTER = {"png", "jpg", "psd", "pcraft"}
+RASTER = {"png", "jpg", "psd", "pcraft", "dng", "tiff", "webp", "avif"}
 
 
 def destination(path: Path | str, doc: Document | None = None) -> Path:

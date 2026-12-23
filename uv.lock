@@ -10,12 +10,19 @@ resolution-markers = [
 [manifest]
 members = [
     "mcruft",
+    "mcruft-cadcraft",
     "mcruft-deckcraft",
     "mcruft-designcraft",
+    "mcruft-effectcraft",
+    "mcruft-figcraft",
     "mcruft-filmcraft",
+    "mcruft-gridcraft",
+    "mcruft-lightcraft",
     "mcruft-pdfcraft",
     "mcruft-photocraft",
+    "mcruft-soundcraft",
     "mcruft-vectorcraft",
+    "mcruft-wordcraft",
 ]
 excludes = [
     "mcruft-deckcraft-bin",
@@ -835,6 +842,17 @@ dev = [
 ]
 
 [[package]]
+name = "mcruft-cadcraft"
+source = { editable = "packages/mcruft_cadcraft" }
+dependencies = [
+    { name = "mcruft" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
+
+[[package]]
 name = "mcruft-deckcraft"
 source = { editable = "packages/mcruft_deckcraft" }
 dependencies = [
@@ -867,6 +885,28 @@ requires-dist = [
 provides-extras = ["all", "bundled"]
 
 [[package]]
+name = "mcruft-effectcraft"
+source = { editable = "packages/mcruft_effectcraft" }
+dependencies = [
+    { name = "mcruft" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
+
+[[package]]
+name = "mcruft-figcraft"
+source = { editable = "packages/mcruft_figcraft" }
+dependencies = [
+    { name = "mcruft" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
+
+[[package]]
 name = "mcruft-filmcraft"
 source = { editable = "packages/mcruft_filmcraft" }
 dependencies = [
@@ -875,6 +915,32 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
+
+[[package]]
+name = "mcruft-gridcraft"
+source = { editable = "packages/mcruft_gridcraft" }
+dependencies = [
+    { name = "mcruft" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
+
+[[package]]
+name = "mcruft-lightcraft"
+source = { editable = "packages/mcruft_lightcraft" }
+dependencies = [
+    { name = "mcruft" },
+    { name = "pillow" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcruft", editable = "." },
+    { name = "pillow" },
+]
 provides-extras = ["all"]
 
 [[package]]
@@ -912,6 +978,17 @@ requires-dist = [
 provides-extras = ["all", "bundled"]
 
 [[package]]
+name = "mcruft-soundcraft"
+source = { editable = "packages/mcruft_soundcraft" }
+dependencies = [
+    { name = "mcruft" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
+
+[[package]]
 name = "mcruft-vectorcraft"
 source = { editable = "packages/mcruft_vectorcraft" }
 dependencies = [
@@ -927,6 +1004,17 @@ requires-dist = [
     { name = "pypdf" },
 ]
 provides-extras = ["all", "bundled"]
+
+[[package]]
+name = "mcruft-wordcraft"
+source = { editable = "packages/mcruft_wordcraft" }
+dependencies = [
+    { name = "mcruft" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
 
 [[package]]
 name = "mypy"

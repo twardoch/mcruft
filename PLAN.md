@@ -22,6 +22,22 @@ The MVP is released; its history is in `CHANGELOG.md`. This file holds remaining
   network crates. Wheels never download anything at runtime.
 - `../vendors/` is reference only: no path imports or path dependencies.
 
-## 1. After the MVP (SPEC §8 and §10)
+## 1. Publish the new adapters
 
-- Batch-2 products.
+- Register a trusted publisher on PyPI for `mcruft-{wordcraft,gridcraft,figcraft,cadcraft,lightcraft,
+  filmcraft,effectcraft,soundcraft}`: repository `twardoch/mcruft`, workflow `release.yml`,
+  environment `pypi`. Only the PyPI account owner can do this.
+- Then add them to `RELEASED` in `build.sh`, raise the file count in `release.yml`, and add them to the
+  `engines` and `all` extras.
+  Check: `./build.sh` writes 14 wheels and 14 sdists; `mcruft[engines]` installs from PyPI.
+
+## 2. Refresh the bundled CLIs
+
+- The `-bin` wheels carry CLIs from 0.10 to 0.16, while 0.20 to 0.26 are current. Rebuilding them
+  redistributes new binaries, so check each product's licence files first.
+  Check: the adapter suites pass with `MCRUFT_<PRODUCT>_CLI` pointing into each new wheel.
+
+## 3. Frame write-back
+
+- Place edited content other than text back into the original asset (SPEC §7).
+  Check: an image edited in PhotoCraft replaces the picture on its slide and keeps its box.

@@ -242,6 +242,27 @@ Adapters keep these guarantees whatever the installed CLI's defaults are:
 The caller may override `fonts`. A `.png` target writes `stem-0000.png`, and so on, one per page;
 a `.pptx` target uses the pages → deck route.
 
+### 5.3 Laid-out documents
+
+WordCraft, GridCraft, FigCraft, CADCraft and LightCraft share one adapter base. It exports the whole
+document to PDF, takes the requested pages with pypdf and renders PNG pages with pypdfium2. The CLIs'
+own page selection sorts or drops pages, and plain `convert` covers only part of some documents.
+
+| Sources               | One page is                                      | Policy and losses                                          | Other targets                 |
+| --------------------- | ------------------------------------------------ | ---------------------------------------------------------- | ----------------------------- |
+| docx, odt, rtf        | a laid-out page                                  | `editable`                                                 | each other, html, md, txt     |
+| xlsx                  | a printed page, over all sheets                  | `editable`                                                 | csv: active sheet, with a Loss |
+| figcraft, fig, penpot | a top-level frame                                | `editable`                                                 | each other                    |
+| dxf, dwg              | the model space (page 0), then each layout       | `editable`; Loss `fonts`, as stroke fonts become lines     | each other                    |
+| dng, tiff, webp, avif | the developed photo, 1 px = 1 pt                 | `fidelity` for both policies, like other images            | none                          |
+
+`fidelity` PDFs add the outline pass (§5.1), as for every route that keeps live text. None of these
+adapters declares pdf, png, jpg, svg or pptx sources, so existing routes do not change.
+
+EffectCraft treats the active composition of an `.ecproj` as a video (§8) and renders it to mp4.
+SoundCraft reads audio durations and converts to 24-bit wav, aiff or flac. Audio and video routes are
+`fidelity` only.
+
 ## 6. Python API (MVP)
 
 ```python
@@ -343,7 +364,7 @@ Writing an editable FilmCraft project is not offered: it would reference tempora
 ```text
 pyproject.toml                  core package metadata (installable workspace root)
 packages/mcruft/                 core (model, package I/O, router, Report, lib engine, CLI + MCP runners)
-packages/mcruft_<product>/       ×5: engine declaration + command adapters (pure Python, entry point)
+packages/mcruft_<product>/       ×13: engine declaration + command adapters (pure Python, entry point)
 native/mcruft_pdfcraft_native/   maturin/PyO3 proof binding; NOT a uv workspace member
 tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
 ```
@@ -370,6 +391,10 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
   MCP and the PdfCraft native extension. The installer uses `--no-config` to bypass
   source-workspace exclusions for unpublished binary/native wheels.
 
+- **Unreleased adapters.** The FilmCraft, WordCraft, GridCraft, FigCraft, CADCraft, LightCraft,
+  EffectCraft and SoundCraft packages have no PyPI project yet. They install from the repository and
+  stay out of `build.sh` and the `engines` and `all` extras, which would otherwise not resolve.
+
 - **Release tooling.** Six pure-Python workspace packages share canonical `vMAJOR.MINOR.PATCH`
   tags and generated hatch-vcs version files. Clean-tree gates precede a changelog stamp and
   gitnextver commit/tag/push; the tag makes GitHub Actions build once and send the same
@@ -384,7 +409,7 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
 
 ## 10. Out of scope for the MVP
 
-- Batch-2 products.
+- Bundled CLI wheels for the products in §5.3 and §8.
 - Write routes through the libraries (pypdf-based authoring, psd-tools saving) are deferred.
 - Frame-level write-back.
 - A layout engine.

@@ -50,7 +50,7 @@ The brief is `../issues/101.md`. Read it before planning anything.
 - The format spec must cover native asset references, metadata and optional single-page PDF previews without requiring every asset to be converted into a new internal format.
 - Research native-format libraries before selecting dependencies: record maintenance, licensing, Python binding availability and whether wheels include required native libraries. Prefer subscription-included research tools.
 - For each MVP product, verify MCP, CLI and Rust-library capabilities separately against source and official documentation. Record unsupported operations; reference-product compatibility is a goal, not an established capability.
-- The MVP covers the unified API, the `.mcruft` format, the native-format libraries, and the batch-1 products: VectorCraft, DeckCraft, PhotoCraft, PdfCraft and DesignCraft. Batch-2 products are out of scope until then.
+- The MVP covers the unified API, the `.mcruft` format, the native-format libraries, and the batch-1 products: VectorCraft, DeckCraft, PhotoCraft, PdfCraft and DesignCraft. Batch-2 adapters came after it; they are not on PyPI yet (`SPEC.md` §9).
 - Every conversion has two variants: one that favours editability and one that favours visual fidelity.
 - Define both conversion policies in the spec and report losses or unsupported routes explicitly; never imply a round trip preserves features without testing it.
 - Each product's fully bundled wheel ships as its own package. Wheels must not download anything at runtime.

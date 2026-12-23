@@ -19,7 +19,7 @@ Python 3.12 or later, in a virtual environment:
 uv pip install mcruft                   # inspect and assemble PDFs; inspect PPTX/SVG/images
 uv pip install 'mcruft[libs]'           # add PDF/SVG rendering and PSD inspection
 uv pip install 'mcruft[engines]'        # five adapters; supply the product CLIs
-uv pip install 'mcruft[all]==1.0.0'     # everything, including binaries (macOS arm64 only)
+uv pip install 'mcruft[all]'            # everything, including binaries (macOS arm64 only)
 ```
 
 `pip install` accepts the same names. The core and adapters are pure Python.
@@ -27,6 +27,14 @@ The five bundled CLI wheels and native PDF binding currently support **macOS arm
 `[all]` fails to resolve elsewhere. On other platforms, install core or adapters and
 provide compatible CLIs. Those product runtimes have not been tested here.
 No package downloads a product binary at runtime.
+
+Eight more adapters are not on PyPI yet and install from this repository: WordCraft (DOCX, ODT, RTF),
+GridCraft (XLSX), FigCraft (Figma, Penpot), CADCraft (DXF, DWG), LightCraft (raw, TIFF, WebP, AVIF),
+FilmCraft and EffectCraft (video) and SoundCraft (audio). For example:
+
+```bash
+uv pip install "mcruft-wordcraft @ git+https://github.com/twardoch/mcruft#subdirectory=packages/mcruft_wordcraft"
+```
 
 ## Assemble a document
 
@@ -93,7 +101,8 @@ With `mcruft[mcp]` installed, an adapter's own engine object opens the product's
 ## Scope
 
 mcruft covers paged 2D documents, page-level editing handoffs and text changes in single
-frames (`page.load_frames()`, `frame.set_text()`). Placing other content back into frames, video/audio processing and batch-2 products remain future work.
+frames (`page.load_frames()`, `frame.set_text()`). Video stills become pages and pages become
+video. Placing other content back into frames remains future work.
 Reference-product file support is bounded by the engines, not full application compatibility.
 
 ## Develop
@@ -105,7 +114,7 @@ source lib/guard.sh && run_gates   # lint, format, types, tests with 100% covera
 ```
 
 `./install.sh` installs local engines and extras; it can use wheels in `dist/`.
-`./build.sh` builds six pure-Python wheels and sdists. The native binding and licensed
+`./build.sh` builds the six pure-Python packages that are on PyPI. The native binding and licensed
 CLI bundles have separate builders. See the
 [development guide](https://code.twardoch.com/mcruft/development/).
 

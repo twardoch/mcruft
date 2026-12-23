@@ -17,6 +17,19 @@ from .package import digest, member
 from .page_ops import joined, run
 from .report import Report, UnsupportedRoute
 
+# The format each engine edits when a page must be converted, and the formats it opens directly.
+EDITORS = {
+    "photocraft": ("psd", {"png", "jpg", "psd", "pcraft"}),
+    "vectorcraft": ("vectorcraft", {"svg", "ai", "vectorcraft", "pdf"}),
+    "deckcraft": ("pptx", {"pptx", "deckcraft"}),
+    "pdfcraft": ("pdf", {"pdf"}),
+    "designcraft": ("designcraft", {"idml", "designcraft"}),
+    "wordcraft": ("docx", {"docx", "odt", "rtf"}),
+    "gridcraft": ("xlsx", {"xlsx"}),
+    "figcraft": ("figcraft", {"figcraft", "fig", "penpot"}),
+    "cadcraft": ("dxf", {"dxf", "dwg"}),
+}
+
 
 def previews(doc: Document, root: Path) -> Report:
     """Give every page a current single-page PDF preview, reusing valid ones."""
@@ -75,38 +88,25 @@ def edit_in(page: Page, engine: str) -> Iterator[Path]:
 
     A failed body leaves the document unchanged but preserves a changed working file.
     """
-    native = {
-        "photocraft": {"png", "jpg", "psd", "pcraft"},
-        "vectorcraft": {"svg", "ai", "vectorcraft", "pdf"},
-        "deckcraft": {"pptx", "deckcraft"},
-        "pdfcraft": {"pdf"},
-        "designcraft": {"idml", "designcraft"},
-    }
-    formats = {
-        "photocraft": "psd",
-        "vectorcraft": "vectorcraft",
-        "deckcraft": "pptx",
-        "pdfcraft": "pdf",
-        "designcraft": "designcraft",
-    }
-    if engine not in formats:
+    if engine not in EDITORS:
         raise UnsupportedRoute(f"Unknown edit engine: {engine}")
     doc = owner(page)
     source = doc.assets[page.source["asset"]]
     fmt = normalize_format(source.path.suffix[1:])
-    copied = fmt in native[engine]
+    working, native = EDITORS[engine]
+    copied = fmt in native
     index = page.source["index"] if copied else 0
     folder = (
         member(doc.path, "derived") if doc.path else Path(tempfile.mkdtemp(prefix="mcruft-edit-"))
     )
     folder.mkdir(parents=True, exist_ok=True)
-    suffix = source.path.suffix if copied else f".{formats[engine]}"
+    suffix = source.path.suffix if copied else f".{working}"
     path = folder / f"{identifier()}{suffix}"
     retained = False
     try:
         if copied:
             shutil.copyfile(source.path, path)
-        elif formats[engine] == "pdf":
+        elif working == "pdf":
             with tempfile.TemporaryDirectory(dir=folder) as directory:
                 whole = Path(directory) / "converted.pdf"
                 convert(source.path, whole, policy="editable")
@@ -119,7 +119,7 @@ def edit_in(page: Page, engine: str) -> Iterator[Path]:
                 )
         else:
             if len(inspect_file(source.path)) != 1:
-                raise UnsupportedRoute(f"No single-page editable route: {fmt} -> {formats[engine]}")
+                raise UnsupportedRoute(f"No single-page editable route: {fmt} -> {working}")
             convert(source.path, path, policy="editable")
         before = digest(path)
         try:

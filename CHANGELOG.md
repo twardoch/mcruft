@@ -6,6 +6,10 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Add adapters for WordCraft, GridCraft, FigCraft, CADCraft, LightCraft, EffectCraft and SoundCraft:
+  DOCX, ODT, RTF, XLSX, `.fig`, Penpot, DXF, DWG, DNG, TIFF, WebP and AVIF files can become pages.
+  They are not on PyPI yet; install them from the repository.
+- Probe all engines at once in `mcruft.engines()`, because a CLI's first launch can take seconds.
 - Add video and audio: `doc.add_media()`, `doc.keyframes_to_pages()`, `doc.pages_to_keyframes()` and
   `page.place_media()`, through DeckCraft and the new `mcruft-filmcraft` package. That package is not
   on PyPI yet; install it from the repository.

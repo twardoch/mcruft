@@ -34,6 +34,6 @@ Five separate CLI bundles and the PdfCraft native binding currently ship for **m
 Nothing downloads a product binary at runtime. `mcruft[all]` requires that platform;
 other platforms can install core or engine adapters and supply compatible CLIs themselves.
 
-mcruft supports paged documents. Placing content back into frames, video/audio processing, batch-2 products,
+mcruft supports paged documents, and stills and slideshows for video. Placing content back into frames
 and faithful Office round trips remain future work. A successful conversion is not a promise
 that every source feature survived: always read its report.

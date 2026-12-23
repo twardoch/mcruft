@@ -4,19 +4,17 @@ this_file: WORK.md
 
 # Work status
 
-## Cleanup, typing and full coverage (2026-12-23)
+## Backlog and batch 2 (2026-12-23)
 
 Done:
 
-- Two adapter bugs caused by newer CLIs are fixed. DesignCraft 0.22 dropped repeated pages;
-  VectorCraft 0.26 stopped embedding native editing data in PDFs. Both adapters were checked
-  against those CLIs and against the bundled DesignCraft and VectorCraft 1.0.0 wheels.
-- The source passes `mypy --strict` (it had 73 errors) and every package ships `py.typed`.
-- Adapter commands and error paths are tested without product CLIs, so CI covers them too.
-- Obsolete publication records and the unused recovery uploader are removed.
-- Local gates, CI and the release workflow run the same `run_gates`.
+- Every item of the previous `TODO.md`: page numbers on losses, translated library errors, outlining of
+  documents without text, concurrent engine probing, frames with `set_text`, media, batch-2 adapters.
+- Two independent reviews of the released code and of the first fixes; all their findings are fixed.
+  The most serious one exposed hidden PDF layers in every PDF export.
 
-Results: 100% line and branch coverage of `packages/*/src` and `tools`, both with the real
-CLIs and without them.
+Results: all gates pass with 100% line and branch coverage, with and without the product CLIs. DeckCraft,
+DesignCraft and VectorCraft adapters also pass against the older CLIs in the published bundles.
 
-Earlier work is summarised in `CHANGELOG.md`; next steps are in `PLAN.md`.
+Not released: nothing of this is on PyPI. `CHANGELOG.md` lists it under Unreleased; next steps are in
+`PLAN.md`.

@@ -2,6 +2,7 @@
 import importlib.metadata
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,6 +13,8 @@ from mcruft.engines import registry
 from mcruft.engines.base import Capability, Engine
 from mcruft.engines.cli import CliEngine, run_cli
 
+from .fakes import Fake
+
 PRODUCTS = {
     "vectorcraft",
     "deckcraft",
@@ -19,6 +22,13 @@ PRODUCTS = {
     "pdfcraft",
     "designcraft",
     "filmcraft",
+    "wordcraft",
+    "gridcraft",
+    "figcraft",
+    "cadcraft",
+    "lightcraft",
+    "effectcraft",
+    "soundcraft",
 }
 
 
@@ -122,3 +132,14 @@ def test_run_cli_when_path_argument_then_makes_absolute(monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda args, **kw: calls.append(args))
     run_cli(["fake", Path("-document.pdf")])
     assert Path(calls[0][1]).is_absolute()
+
+
+def test_engines_when_probed_then_versions_are_read_concurrently(isolated):
+    # Each probe waits for the other one: probing in turn would break the barrier.
+    barrier = threading.Barrier(2, timeout=10)
+    for name in ("first", "second"):
+        engine = Fake()
+        engine.name = name
+        engine.version = lambda: str(barrier.wait() >= 0)
+        registry.register(engine)
+    assert [e.name for e in mcruft.engines()] == ["lib", "first", "second"]

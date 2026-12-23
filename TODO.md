@@ -6,4 +6,6 @@ this_file: TODO.md
 
 Details and checks are in `PLAN.md`.
 
-- [ ] Add batch-2 products
+- [ ] Register PyPI projects for the eight unreleased adapters, then add them to the release
+- [ ] Rebuild the bundled CLI wheels from current CLIs
+- [ ] Place content other than text back into frames
