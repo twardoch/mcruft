@@ -4,11 +4,12 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Literal
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
-from mcruft.report import Loss, Policy, Report
+from mcruft.model import Frame
+from mcruft.report import EngineFailed, Loss, Policy, Report
 from pypdf import PdfReader, PdfWriter
 
 try:
@@ -21,6 +22,18 @@ except ImportError:
 
 # Formats DesignCraft can both open and inspect.
 FORMATS = ("idml", "designcraft")
+
+
+KINDS: dict[str, Literal["text", "image", "group"]] = {
+    "<text frame>": "text",
+    "<image>": "image",
+    "<group>": "group",
+}
+
+
+def flatten(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """List page items depth first, including the children of groups."""
+    return [found for item in items for found in (item, *flatten(item.get("children", [])))]
 
 
 class DesigncraftEngine(CliEngine):
@@ -39,6 +52,8 @@ class DesigncraftEngine(CliEngine):
             routes += [
                 ("export_pages", src, "pdf", "editable"),
                 ("export_pages", src, "png", "fidelity"),
+                ("frames", src, src, "editable"),
+                ("set_text", src, src, "editable"),
             ]
         routes += [("inspect", ext, ext, "editable") for ext in FORMATS]
         return [Capability(*row, f"{self.PRODUCT}-cli {self.MIN_VERSION}") for row in routes]
@@ -54,10 +69,70 @@ class DesigncraftEngine(CliEngine):
         )
         return [(p["bounds"][2] - p["bounds"][0], p["bounds"][3] - p["bounds"][1]) for p in pages]
 
+    def frames(self, path: Path, index: int) -> list[Frame]:
+        """List items whose centre lies on the page; pasteboard items belong to no page."""
+        path = Path(path)
+        info = json.loads(self.call(["run", "--in", path, "--cmd", "document.inspect"]))
+        page_indexes([index], info["pageCount"])
+        spread, page = next(
+            (spread, page)
+            for spread in info["spreads"]
+            for page in spread["pages"]
+            if page["index"] == index
+        )
+        left, top, right, bottom = page["bounds"]
+        items = [
+            item
+            for item in spread["items"]
+            if left <= (item["bounds"][0] + item["bounds"][2]) / 2 < right
+            and top <= (item["bounds"][1] + item["bounds"][3]) / 2 < bottom
+        ]
+        # Rotation and full text need one query per item; send them all in a single run.
+        commands: list[str | Path] = []
+        for item in flatten(items):
+            commands += ["--cmd", "transform.info=" + json.dumps({"ids": [item["id"]]})]
+            if item.get("story") is not None:
+                commands += ["--cmd", "story.get=" + json.dumps({"story": item["story"]})]
+        output = self.call(["run", "--in", path, *commands]) if commands else ""
+        answers = iter([json.loads(line) for line in output.splitlines()])
+
+        def read_item(item: dict[str, Any]) -> Frame:
+            x0, y0, x1, y1 = item["bounds"]
+            rotation = -next(answers)["rotation"] or 0.0  # DesignCraft counts counter-clockwise.
+            text = next(answers)["text"] if item.get("story") is not None else None
+            return Frame(
+                str(item["id"]),
+                KINDS.get(item["kind"], "vector"),
+                (x0 - left, y0 - top, x1 - x0, y1 - y0),
+                rotation,
+                text=text,
+                children=[read_item(child) for child in item.get("children", [])],
+            )
+
+        return [read_item(item) for item in items]
+
+    def set_text(self, src: Path, dst: Path, frame: str, text: str, report: Report) -> None:
+        """Replace the story shown in a frame and save in the source's format."""
+        info = json.loads(self.call(["run", "--in", src, "--cmd", "document.inspect"]))
+        items = flatten([item for spread in info["spreads"] for item in spread["items"]])
+        story = next((item.get("story") for item in items if str(item["id"]) == frame), None)
+        if story is None:
+            raise EngineFailed(f"{self.name}: no text frame {frame} in {src}")
+        report.losses.append(Loss("effects", "new text takes the format of the old first run"))
+        if sum(item.get("story") == story for item in items) > 1:
+            report.losses.append(Loss("layout", "the text of all linked frames was replaced"))
+        save = "file.exportIdml" if dst.suffix.lower() == ".idml" else "file.save"
+        edit = "story.setText=" + json.dumps({"story": story, "text": text})
+        target = f"{save}=" + json.dumps({"path": str(dst.absolute())})
+        self.call(["run", "--in", src, "--cmd", edit, "--cmd", target], report)
+
     def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
         src, dst = Path(src), Path(dst)
         self.check_route(op, src, dst, policy)
         report = self.report(op, policy, [dst])
+        if op == "set_text":
+            self.set_text(src, dst, opts["frame"], opts["text"], report)
+            return report
         args: list[str | Path] = ["run", "--in", src]
         if op == "export_pages":
             pages = page_indexes(opts.get("pages"), len(self.inspect(src)))

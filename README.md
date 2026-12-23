@@ -92,8 +92,8 @@ With `mcruft[mcp]` installed, an adapter's own engine object opens the product's
 
 ## Scope
 
-The MVP covers paged 2D documents and page-level editing handoffs. Frame editing,
-frame write-back, video/audio processing and batch-2 products remain future work.
+mcruft covers paged 2D documents, page-level editing handoffs and text changes in single
+frames (`page.load_frames()`, `frame.set_text()`). Placing other content back into frames, video/audio processing and batch-2 products remain future work.
 Reference-product file support is bounded by the engines, not full application compatibility.
 
 ## Develop

@@ -1,6 +1,7 @@
 # this_file: packages/mcruft_deckcraft/tests/test_deckcraft.py
 import hashlib
 
+import mcruft
 import pytest
 from mcruft import UnsupportedRoute
 from mcruft.engines.cli import run_cli
@@ -34,6 +35,8 @@ def test_declared_routes(tmp_path):
     inputs = {"pptx": src, "deckcraft": native, "png": png}
     exercised = set()
     for n, cap in enumerate(engine.capabilities()):
+        if cap.op in ("frames", "set_text"):
+            continue  # Covered by the frame tests below.
         dst = tmp_path / f"route-{n}.{cap.dst}"
         if cap.op == "inspect":
             assert engine.inspect(inputs[cap.src]) == [(144, 72)] * 2
@@ -85,7 +88,9 @@ def test_declared_routes(tmp_path):
                 assert "First" in dst.read_text() and "Second" in dst.read_text()
         exercised.add((cap.op, cap.src, cap.dst, cap.policy))
     assert {
-        (c.op, c.src, c.dst, c.policy) for c in engine.capabilities() if c.verified_with
+        (c.op, c.src, c.dst, c.policy)
+        for c in engine.capabilities()
+        if c.op not in ("frames", "set_text")
     } <= exercised
     for ext, policy in (("pdf", "editable"), ("png", "fidelity")):
         report = engine.run("export_pages", src, tmp_path / f"all.{ext}", policy=policy)
@@ -115,3 +120,40 @@ def test_png_page_selection(tmp_path):
     assert hashes[0][0] != hashes[0][1], "Different slide text must render differently"
     assert hashes[1] == hashes[0][::-1], "Selection order must be preserved"
     assert hashes[2] == [hashes[0][1], hashes[0][0], hashes[0][1]]
+
+
+@pytest.mark.parametrize("suffix", ["pptx", "deckcraft"])
+def test_set_text_when_frame_edited_then_only_that_text_changes(tmp_path, suffix):
+    source, png = tmp_path / "in.pptx", tmp_path / "in.png"
+    Image.new("RGB", (10, 10), "red").save(png)
+    deck = Presentation()
+    for _ in range(2):
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        box = slide.shapes.add_textbox(Pt(50), Pt(40), Pt(300), Pt(60))
+        box.text, box.text_frame.word_wrap = "Same", True
+        turned = slide.shapes.add_textbox(Pt(100), Pt(200), Pt(200), Pt(40))
+        turned.text, turned.rotation, turned.text_frame.word_wrap = "Same", 90, True
+        slide.shapes.add_picture(str(png), Pt(0), Pt(0), Pt(20), Pt(20))
+    deck.save(source)
+    if suffix != "pptx":
+        native = tmp_path / f"in.{suffix}"
+        run_cli([engine.binary(), "convert", source, native])
+        source = native
+    original = source.read_bytes()
+    doc = mcruft.open(source)
+    first, second = doc.pages
+    plain, turned, picture = second.load_frames()
+    assert [f.kind for f in second.frames] == ["text", "text", "image"]
+    assert plain.bbox == pytest.approx((50, 40, 300, 60)) and plain.rotation == 0
+    assert turned.bbox == pytest.approx((180, 120, 40, 200)) and turned.rotation == 90
+    assert picture.bbox == pytest.approx((0, 0, 20, 20))
+    with pytest.raises(UnsupportedRoute):
+        picture.set_text("nothing")
+    report = plain.set_text("New\ntext")
+    turned.set_text("Turned")
+    assert report.losses and source.read_bytes() == original
+    assert [f.text for f in second.load_frames()[:2]] == ["New\ntext", "Turned"]
+    assert [f.text for f in first.load_frames()[:2]] == ["Same", "Same"]
+    doc.export(tmp_path / "out.pdf", policy="editable")
+    pages = [page.extract_text().split() for page in PdfReader(tmp_path / "out.pdf").pages]
+    assert sorted(pages[0]) == ["Same", "Same"] and sorted(pages[1]) == ["New", "Turned", "text"]

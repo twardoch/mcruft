@@ -52,11 +52,11 @@ Page
   id, size: (w, h) pt
   source: {asset: asset_id, index: int}   # page/slide/artboard inside the asset
   preview: asset_id | None                # single-page PDF (role=preview)
-  frames: [Frame]                         # in memory only; empty in the MVP
+  frames: [Frame]                         # in memory only; filled by page.load_frames()
 
-Frame                           # discriminated on `kind`; filled by later engines
+Frame                           # discriminated on `kind`; see §7.1
   id, kind: text | vector | image | media | group
-  bbox: (x, y, w, h) pt, rotation: deg
+  bbox: (x, y, w, h) pt, axis-aligned, from the page's top left; rotation: deg, clockwise
   asset: asset_id | None, text: str | None, children: [Frame], time: (start_s, end_s) | None
 
 Media
@@ -118,7 +118,7 @@ An engine wraps one backend and declares capabilities:
 ```text
 Capability(op, src, dst, policy, verified_with: "<engine> <version>" | None, note)
 backend kinds: cli | mcp | native | lib
-ops: convert, export_pages, outline_text, build_deck, extract_pages, combine   (+ Engine.inspect(path))
+ops: convert, export_pages, outline_text, build_deck, extract_pages, combine, set_text   (+ Engine.inspect(path), Engine.frames(path, index))
 ```
 
 - `convert` turns a whole file into another format.
@@ -259,6 +259,8 @@ mcruft.convert(src, dst, *, policy) -> Report
 mcruft.convert_editable(src, dst) -> Report   # == convert(policy="editable")
 mcruft.convert_fidelity(src, dst) -> Report   # == convert(policy="fidelity")
 page.render(path, dpi=150) -> Report          # always fidelity
+page.load_frames() -> list[Frame]             # pptx, deckcraft, idml, designcraft
+frame.set_text(text) -> Report                # text frames; edits a derived copy
 
 mcruft.engines() -> list[EngineInfo]          # name, kind, available, version, capabilities
 
@@ -291,6 +293,21 @@ MVP: **page-level only.** `with page.edit_in("photocraft") as path:`
 1. Yields the path for the caller (CLI, MCP session or GUI) to edit.
 1. On exit, if the hash changed, adds the file as a `derived` asset with provenance and points
    `page.source` at it. Later exports use the edited asset, and the preview is dropped.
+
+### 7.1 Frames
+
+`page.load_frames()` asks DeckCraft (pptx, deckcraft) or DesignCraft (idml, designcraft) for the items
+on the page; opening a document never needs a CLI. Adapters convert to the conventions in §2:
+DesignCraft reports spread coordinates and counter-clockwise angles, DeckCraft unrotated boxes.
+Children of a DeckCraft group keep the group's own coordinates, because the CLI does not expose the
+group transform. DesignCraft items belong to the page that contains their centre; pasteboard items
+belong to none. Kinds without a counterpart (tables) become `group` without children, or `vector`.
+
+`frame.set_text(text)` runs inside the §7 edit transaction, so the source asset stays untouched and
+only this page uses the edited copy. mcruft reads the text back and raises `EngineFailed` if the
+engine ignored the edit. Both engines give all new text the format of the old first run (Loss
+`effects`); text linked through several DesignCraft frames is replaced as a whole (Loss `layout`).
+Loaded frames are refreshed afterwards. Any other edit empties `page.frames`.
 
 Frame-level write-back into the original asset (placing edited content back with
 `insert.picture`, `file.place` or `page_add_image`) is designed but deferred.
@@ -352,10 +369,7 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
 
 - Batch-2 products.
 - Write routes through the libraries (pypdf-based authoring, psd-tools saving) are deferred.
-- Text editing: the planned `frame.set_text(str)` routes to DeckCraft `text.set` and DesignCraft
-  `story.setText`.
 - Frame-level write-back.
-- Populated `frames`.
 - A layout engine.
 - Zipped packages.
 - x86_64, Linux and Windows binary wheels.

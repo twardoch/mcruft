@@ -25,6 +25,5 @@ Assets are copied when saved and are not rewritten by ordinary saves. Derived ed
 provenance. Hashes detect changes but are not authentication. Manifest paths must stay
 inside the package; absolute paths, parent traversal and symlinks are rejected.
 
-Frames and time-based media appear in the model for later work. Frames are empty in the
-MVP and are not persisted by manifest schema 1. The [specification](../reference/specification.md)
+Frames are read on request and are not persisted by manifest schema 1. The [specification](../reference/specification.md)
 records the precise package layout and tested conversion boundaries.

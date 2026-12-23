@@ -4,10 +4,12 @@
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
+from mcruft.frames import rotated_bounds
+from mcruft.model import Frame
 from mcruft.report import Loss, Policy, Report
 
 try:
@@ -19,6 +21,32 @@ except ImportError:
 
 
 CONVERSIONS = [("pptx", "deckcraft"), ("deckcraft", "pptx"), ("pptx", "pdf"), ("pptx", "md")]
+
+
+# DeckCraft shape kinds with one direct counterpart; the rest depend on whether they hold text.
+KINDS: dict[str, Literal["image", "media", "group"]] = {
+    "picture": "image",
+    "video": "media",
+    "audio": "media",
+    "group": "group",
+    "table": "group",
+}
+
+
+def read_shape(shape: dict[str, Any]) -> Frame:
+    """Convert one shape of `slide.inspect` and its children."""
+    x, y, width, height = shape["box"]
+    rotation = float(shape.get("rotation", 0))
+    text = shape.get("text")
+    editable = shape["kind"] in ("textBox", "placeholder") or bool(text)
+    return Frame(
+        str(shape["id"]),
+        KINDS.get(shape["kind"], "text" if editable else "vector"),
+        rotated_bounds(x, y, width, height, rotation),
+        rotation,
+        text=text,
+        children=[read_shape(child) for child in shape.get("children", [])],
+    )
 
 
 class DeckcraftEngine(CliEngine):
@@ -35,6 +63,8 @@ class DeckcraftEngine(CliEngine):
             routes += [
                 ("export_pages", src, "pdf", "editable"),
                 ("export_pages", src, "png", "fidelity"),
+                ("frames", src, src, "editable"),
+                ("set_text", src, src, "editable"),
             ]
         routes += [
             ("build_deck", "png", "pptx", "fidelity"),
@@ -49,6 +79,12 @@ class DeckcraftEngine(CliEngine):
         info = json.loads(self.call(["info", path]))
         width, height = info["slideSize"]
         return [(float(width), float(height))] * len(info["slides"])
+
+    def frames(self, path: Path, index: int) -> list[Frame]:
+        command = "slide.inspect=" + json.dumps({"index": index})
+        # --print shows each result as `<command> → <json>`.
+        output = self.call(["run", "--in", Path(path), "--print", "--cmd", command])
+        return [read_shape(shape) for shape in json.loads(output.partition("→")[2])["shapes"]]
 
     def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
         src, dst = Path(src), Path(dst)
@@ -73,6 +109,12 @@ class DeckcraftEngine(CliEngine):
                 ]
             args += ["--cmd", 'slide.delete={"index":0}', "--save", dst]
             report.losses.append(Loss("raster", "slides are images"))
+        elif op == "set_text":
+            # Shape ids are unique only within a slide, so select the slide first.
+            target = {"id": int(opts["frame"]), "text": opts["text"]}
+            args = ["run", "--in", src, "--cmd", "slide.go=" + json.dumps({"index": opts["page"]})]
+            args += ["--cmd", "text.set=" + json.dumps(target), "--save", dst]
+            report.losses.append(Loss("effects", "new text takes the format of the old first run"))
         elif op == "export_pages":
             info = json.loads(self.call(["info", src]))
             pages = page_indexes(opts.get("pages"), len(info["slides"]))

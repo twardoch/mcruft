@@ -123,7 +123,7 @@ class CliEngine(Engine):
 
     def check_route(self, op: str, src: Path, dst: Path, policy: Policy) -> None:
         """Raise UnsupportedRoute unless this engine declares the file operation."""
-        if op == "inspect" or not any(
+        if op in ("inspect", "frames") or not any(
             c.matches(op, src.suffix[1:], dst.suffix[1:], policy) for c in self.capabilities()
         ):
             raise UnsupportedRoute(f"{self.name}: {op} {src.suffix} -> {dst.suffix} ({policy})")

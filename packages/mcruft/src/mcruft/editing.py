@@ -141,6 +141,7 @@ def edit_in(page: Page, engine: str) -> Iterator[Path]:
             doc.assets[asset.id] = asset
             page.source = {"asset": asset.id, "index": index}
             page.preview = None
+            page.frames = []
             page.size = inspect_file(path)[index]
     finally:
         if not retained:

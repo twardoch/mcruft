@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from ..model import Frame
 from ..report import Policy, Report, UnsupportedRoute
 
 
@@ -59,6 +60,10 @@ class Engine:
     def inspect(self, path: Path) -> list[tuple[float, float]]:
         """Return each page's (width, height) in points."""
         raise UnsupportedRoute(f"{self.name}: cannot inspect {path.suffix}")
+
+    def frames(self, path: Path, index: int) -> list[Frame]:
+        """List the frames of one 0-based page."""
+        raise UnsupportedRoute(f"{self.name}: cannot list frames of {path.suffix}")
 
 
 @dataclass

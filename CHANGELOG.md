@@ -6,6 +6,7 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Add `page.load_frames()` and `frame.set_text()` for PPTX, DeckCraft, IDML and DesignCraft pages.
 - Fix hidden PDF layers becoming visible when pages are extracted or combined, which every PDF
   export did. Layer visibility and locks are now kept.
 - Fix `fidelity` PDF and SVG export of documents without text, such as scans and blank pages.

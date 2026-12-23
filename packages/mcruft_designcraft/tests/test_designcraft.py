@@ -1,6 +1,9 @@
 # this_file: packages/mcruft_designcraft/tests/test_designcraft.py
+import json
+
+import mcruft
 import pytest
-from mcruft import UnsupportedRoute
+from mcruft import EngineFailed, UnsupportedRoute
 from mcruft.engines.cli import run_cli
 from mcruft_designcraft import engine
 from PIL import Image
@@ -24,6 +27,8 @@ def test_declared_routes_and_page_base(tmp_path):
     inputs = {"idml": idml, "designcraft": native}
     exercised = set()
     for n, cap in enumerate(engine.capabilities()):
+        if cap.op in ("frames", "set_text"):
+            continue  # Covered by the frame tests below.
         dst = tmp_path / f"route-{n}.{cap.dst}"
         if cap.op == "inspect":
             assert engine.inspect(inputs[cap.src]) == [(612, 792)] * 4
@@ -53,7 +58,9 @@ def test_declared_routes_and_page_base(tmp_path):
                 assert report.outputs[0].read_bytes() != report.outputs[1].read_bytes()
         exercised.add((cap.op, cap.src, cap.dst, cap.policy))
     assert {
-        (c.op, c.src, c.dst, c.policy) for c in engine.capabilities() if c.verified_with
+        (c.op, c.src, c.dst, c.policy)
+        for c in engine.capabilities()
+        if c.op not in ("frames", "set_text")
     } <= exercised
     # Compare the CLI's all-pages render with individual pages: --page is 0-based.
     all_dir = tmp_path / "reference"
@@ -78,3 +85,50 @@ def test_declared_routes_and_page_base(tmp_path):
     pdf_report = engine.run("export_pages", native, tmp_path / "all.pdf", policy="editable")
     assert len(PdfReader(pdf_report.outputs[0]).pages) == 4
     assert idml.read_bytes() == original, "Removing export bleed must not modify the source"
+
+
+@pytest.mark.parametrize("suffix", ["idml", "designcraft"])
+def test_set_text_when_frame_edited_then_only_that_text_changes(tmp_path, suffix):
+    source = tmp_path / f"in.{suffix}"
+    save = "file.exportIdml" if suffix == "idml" else "file.save"
+    commands = [
+        ("file.new", {"width": 400, "height": 600, "pages": 3, "facingPages": True}),
+        ("frame.create", {"spread": 1, "rect": [20, 20, 220, 80], "content": "text", "text": "A"}),
+        (
+            "frame.create",
+            {"spread": 1, "rect": [450, 40, 650, 100], "content": "text", "text": "A"},
+        ),
+        ("selection.set", {"ids": [13]}),
+        ("transform.rotate", {"angle": 90}),
+        (save, {"path": str(source)}),
+    ]
+    args = [arg for name, value in commands for arg in ("--cmd", f"{name}={json.dumps(value)}")]
+    run_cli([engine.binary(), "run", *args])
+    original = source.read_bytes()
+    doc = mcruft.open(source)
+    assert doc.pages[0].load_frames() == []
+    left, right = doc.pages[1].load_frames(), doc.pages[2].load_frames()
+    assert [(f.kind, f.text, f.rotation) for f in left + right] == [
+        ("text", "A", 0),
+        ("text", "A", pytest.approx(-90)),
+    ]
+    # Boxes are relative to the page, although DesignCraft reports spread coordinates.
+    assert left[0].bbox == pytest.approx((20, 20, 200, 60))
+    x, _, width, height = right[0].bbox
+    assert (width, height) == pytest.approx((60, 200)) and 0 <= x < 400
+    report = right[0].set_text("New\ntext")
+    assert report.losses and source.read_bytes() == original
+    assert doc.pages[2].load_frames()[0].text == "New\ntext"
+    assert doc.pages[1].load_frames()[0].text == "A"
+    with pytest.raises(EngineFailed, match="no text frame 999"):
+        engine.run(
+            "set_text",
+            source,
+            tmp_path / f"x.{suffix}",
+            policy="editable",
+            frame="999",
+            page=0,
+            text="",
+        )
+    with pytest.raises(IndexError):
+        engine.frames(source, 3)

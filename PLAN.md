@@ -24,6 +24,5 @@ The MVP is released; its history is in `CHANGELOG.md`. This file holds remaining
 
 ## 1. After the MVP (SPEC §8 and §10)
 
-- Populate `frames`, then `frame.set_text` through DeckCraft and DesignCraft.
 - Time-based media operations.
 - Batch-2 products.

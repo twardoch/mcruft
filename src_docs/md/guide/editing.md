@@ -22,11 +22,27 @@ asset and retains its page index. Other sources need an editable conversion rout
 otherwise `UnsupportedRoute` is raised. Changes become derived assets with provenance,
 and stale previews are removed. Keep the context open until the external editor has saved.
 
-This is page-level handoff. Frame-level changes and write-back into individual objects
-are not implemented. To update hashes after separately editing packaged assets, use
+This hands over a whole page. To update hashes after separately editing packaged assets, use
 `doc.refresh()`, inspect its report and save the document again.
 
 If the context body fails, changed working files are preserved for recovery and the
 document still references its previous asset. If post-edit inspection fails, the derived
 edit is registered with the old page size and the inspection error propagates. Inspect
 the document and working file before retrying or saving after an error.
+
+## Change the text of one frame
+
+Pages from PPTX, `.deckcraft`, IDML and `.designcraft` files can list their frames:
+
+```python
+doc = mcruft.open("deck.pptx")
+for frame in doc.pages[0].load_frames():
+    print(frame.id, frame.kind, frame.bbox, frame.text)
+    if frame.text == "Draft":
+        report = frame.set_text("Final")
+        print(report.losses)
+```
+
+The original file is never changed: the page switches to an edited copy, as with `edit_in`.
+All new text takes the format of the first characters it replaces. Frames inside a group are in
+`frame.children`.

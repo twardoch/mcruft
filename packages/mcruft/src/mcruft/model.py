@@ -47,7 +47,11 @@ class Asset:
 
 @dataclass
 class Frame:
-    """An item placed on a page; `bbox` is in points."""
+    """An item placed on a page.
+
+    `bbox` is the axis-aligned (x, y, w, h) in points from the page's top left; `rotation` is
+    clockwise. Children of a DeckCraft group use the group's own coordinates.
+    """
 
     id: str
     kind: Literal["text", "vector", "image", "media", "group"]
@@ -57,6 +61,16 @@ class Frame:
     text: str | None = None
     children: list[Frame] = field(default_factory=list)
     time: tuple[float, float] | None = None
+
+    if TYPE_CHECKING:
+        # Set by Page.load_frames. Not a real field, for the same reason as Page._document.
+        _page: Page | None = field(init=False)
+
+    def set_text(self, text: str) -> Report:
+        """Replace the whole text; the page then uses an edited copy of its asset."""
+        from .frames import set_text
+
+        return set_text(self, text)
 
 
 @dataclass
@@ -78,6 +92,12 @@ class Page:
         from .ops import render
 
         return render(self, path, dpi)
+
+    def load_frames(self) -> list[Frame]:
+        """Read this page's frames from its source asset into `frames` and return them."""
+        from .frames import load_frames
+
+        return load_frames(self)
 
     def edit_in(self, engine: str) -> AbstractContextManager[Path]:
         """Yield a working file to edit; a changed file becomes this page's new source."""

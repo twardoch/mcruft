@@ -47,11 +47,13 @@ need suitable available backends. A page selection is a list of zero-based index
 `Page` has `id`, `size`, `source`, `preview` and `frames`.
 `source` is `{"asset": asset_id, "index": native_page_index}`.
 `page.render(path, dpi=150)` returns a fidelity `Report`.
+`page.load_frames()` fills and returns `frames`; it needs DeckCraft or DesignCraft.
 `page.edit_in(engine)` is a synchronous context manager yielding a working `Path`.
 
 `Asset` stores `id`, `path`, `media_type`, `sha256`, `role`, `derived_from` and `via`.
-Roles are `source`, `derived` and `preview`. `Frame` and `Media` describe future-facing
-model data; frame-level editing and time-based processing are outside the MVP.
+Roles are `source`, `derived` and `preview`. `Frame` has `id`, `kind`,
+`bbox`, `rotation`, `text` and `children`; `frame.set_text(text)` returns a `Report`.
+`Media` describes video and audio assets.
 
 ## Reports and errors
 
