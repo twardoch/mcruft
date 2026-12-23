@@ -60,23 +60,24 @@ def bundle(
         copied = Path(temporary) / binary.name
         shutil.copy2(binary, copied)
         lipo = shutil.which("lipo")
-        if lipo:
-            found_archs = subprocess.run(
-                [lipo, "-archs", str(copied)],
+        if lipo is None:
+            raise FileNotFoundError("Cannot find lipo, needed to check the CLI architecture")
+        found_archs = subprocess.run(
+            [lipo, "-archs", str(copied)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        ).stdout.split()
+        if arch not in found_archs:
+            raise ValueError(f"{binary} is not built for {arch}: {found_archs}")
+        if len(found_archs) > 1:
+            subprocess.run(
+                [lipo, str(copied), "-thin", arch, "-output", str(copied)],
                 check=True,
                 capture_output=True,
-                text=True,
                 timeout=30,
-            ).stdout.split()
-            if arch not in found_archs:
-                raise ValueError(f"{binary} is not built for {arch}: {found_archs}")
-            if len(found_archs) > 1:
-                subprocess.run(
-                    [lipo, str(copied), "-thin", arch, "-output", str(copied)],
-                    check=True,
-                    capture_output=True,
-                    timeout=30,
-                )
+            )
         init = (
             f"# this_file: {package}/__init__.py\nfrom pathlib import Path\n"
             f'BIN = Path(__file__).parent / "bin" / "{product}-cli"\n'

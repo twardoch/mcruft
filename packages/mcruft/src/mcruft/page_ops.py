@@ -12,7 +12,7 @@ from .engines import registry
 from .engines.base import Engine, normalize_format
 from .engines.cli import pixel_scale
 from .model import Document, Page
-from .report import PackageError, Policy, Report, UnsupportedRoute
+from .report import EngineFailed, PackageError, Policy, Report, UnsupportedRoute
 
 # Sources that only have a fidelity route to PDF.
 RASTER = {"png", "jpg", "psd", "pcraft"}
@@ -120,6 +120,9 @@ def pdf_pages(
             # Combining drops document-level data, such as an embedded native document.
             result = Path(directory) / "combined.pdf"
             reports.append(run("combine", parts[0], result, "editable", paths=parts))
+        elif (count := len(registry.inspect_file(result))) != len(pages):
+            # Never replace the destination with output that no later step has read.
+            raise EngineFailed(f"{reports[-1].engine} wrote {count} pages instead of {len(pages)}")
         if outline:
             outlined = Path(directory) / "outlined.pdf"
             reports.append(run("outline_text", result, outlined, "fidelity"))

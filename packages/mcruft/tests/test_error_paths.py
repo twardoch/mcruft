@@ -21,6 +21,7 @@ from mcruft.page_ops import run
 from mcruft_photocraft import engine as photocraft
 from PIL import Image
 from pptx import Presentation
+from pypdf import PdfWriter
 
 from .fakes import Fake
 
@@ -326,6 +327,25 @@ def test_export_pdf_when_source_has_no_route_then_explains(isolated, tmp_path, c
         doc.export(tmp_path / "out.pdf", policy="fidelity")
 
 
+def test_export_pdf_when_engine_writes_wrong_pages_then_keeps_destination(isolated, tmp_path):
+    doc = sized_document(tmp_path, 1, ("export_pages", "xyz", "pdf", "editable"))
+    engine = registry.route("inspect", "xyz", "xyz", "editable")[0]
+
+    def run_wrongly(op, src, dst, **opts):
+        with PdfWriter() as writer:
+            writer.add_blank_page(10, 10)
+            writer.add_blank_page(10, 10)
+            writer.write(dst)
+        return mcruft.Report(op, "editable", "fake", outputs=[dst])
+
+    engine.run = run_wrongly
+    dst = tmp_path / "out.pdf"
+    dst.write_text("previous export")
+    with pytest.raises(EngineFailed, match="fake wrote 2 pages instead of 1"):
+        doc.export(dst, policy="editable")
+    assert dst.read_text() == "previous export"
+
+
 def test_export_png_when_only_whole_file_route_then_needs_single_page(isolated, tmp_path):
     doc = sized_document(tmp_path, 2)
     with pytest.raises(UnsupportedRoute):
@@ -379,6 +399,8 @@ def test_bundle_when_request_invalid_then_raises(bundler, tmp_path, monkeypatch)
         bundler.bundle("pdfcraft")
     with pytest.raises(ValueError, match="No version number"):
         bundler.bundle("pdfcraft", script(tmp_path / "cli", "echo unknown"), tmp_path)
+    with pytest.raises(FileNotFoundError, match="lipo"):
+        bundler.bundle("pdfcraft", script(tmp_path / "cli", "echo 1.2.3"), tmp_path)
     lipo = script(tmp_path / "lipo", "echo x86_64")
     monkeypatch.setattr(bundler.shutil, "which", lambda name: str(lipo))
     with pytest.raises(ValueError, match="not built for arm64"):

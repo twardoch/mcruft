@@ -68,10 +68,17 @@ jobs:
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           # PyPI never replaces a file, so a retry must upload the bytes GitHub already has.
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          # A failed listing stops the job: rebuilding by mistake would mix two sets of files.
+          released="$(gh release list --exclude-drafts --limit 1000 --json tagName -q '.[].tagName')"
+          if grep -qxF "$TAG" <<<"$released"; then
             gh release download "$TAG" -D dist
           else
             ./build.sh
+          fi
+          shopt -s nullglob
+          wheels=(dist/*.whl) sdists=(dist/*.tar.gz)
+          if [[ ${#wheels[@]} != 6 || ${#sdists[@]} != 6 ]]; then
+            echo "::error::Expected 6 wheels and 6 sdists, found ${#wheels[@]} and ${#sdists[@]}"; exit 1
           fi
       - name: Check every built version matches the tag
         env:
@@ -110,7 +117,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          released="$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName -q '.[].tagName')"
+          if grep -qxF "$TAG" <<<"$released"; then
             echo "Release $TAG already exists; its files are kept."
           else
             notes=(--generate-notes)

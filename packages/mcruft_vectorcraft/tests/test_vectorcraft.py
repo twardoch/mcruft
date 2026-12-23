@@ -116,7 +116,7 @@ def test_json_warnings_and_cli_failure(tmp_path, monkeypatch):
         engine.run("convert", tmp_path / "in.svg", tmp_path / "out.pdf", policy="editable")
 
 
-def test_document_export_keeps_native_document_it_reports(tmp_path):
+def test_document_export_keeps_native_document(tmp_path):
     import mcruft
 
     svg = tmp_path / "in.svg"
@@ -124,6 +124,5 @@ def test_document_export_keeps_native_document_it_reports(tmp_path):
     native = tmp_path / "in.vectorcraft"
     run_cli([engine.binary(), "convert", svg, native])
     dst = tmp_path / "out.pdf"
-    report = mcruft.open(native).export(dst, policy="editable")
-    if any("embeds the native" in warning for warning in report.warnings):
-        assert any(name.endswith(".vectorcraft") for name in PdfReader(dst).attachments)
+    mcruft.open(native).export(dst, policy="editable")
+    assert any(name.endswith(".vectorcraft") for name in PdfReader(dst).attachments)

@@ -22,7 +22,10 @@ def test_bundle_when_fake_binary_then_valid_wheel_and_record(
     spec = importlib.util.spec_from_file_location("bundle_cli", tool)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    monkeypatch.setattr(module.shutil, "which", lambda name: None)
+    lipo = tmp_path / "lipo"
+    lipo.write_text("#!/bin/sh\necho arm64\n")
+    lipo.chmod(0o755)
+    monkeypatch.setattr(module.shutil, "which", lambda name: str(lipo))
     binary = tmp_path / "pdfcraft-cli"
     binary.write_text('#!/bin/sh\necho "pdfcraft-cli 0.13.0"\n')
     binary.chmod(0o755)
