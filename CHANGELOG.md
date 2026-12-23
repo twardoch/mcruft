@@ -6,6 +6,8 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+## v1.0.3 (2026-12-23)
+
 - Fix DesignCraft PDF export losing repeated pages (`pages=[2, 0, 2]`) with current CLIs.
 - Fix VectorCraft editable PDFs silently losing the embedded native document with current
   CLIs, which only keep it on request.
