@@ -106,3 +106,18 @@ def test_guards_when_dirty_or_untagged_then_refuse(tmp_path):
     (tmp_path / "dirty.txt").write_text("uncommitted")
     result = guard("require_clean")
     assert result.returncode != 0 and "?? dirty.txt" in result.stderr
+
+
+def test_release_notes_when_tag_has_section_then_prints_only_it(tmp_path):
+    (tmp_path / "CHANGELOG.md").write_text(
+        "## Unreleased\n\n## v1.2.3 (2026-01-02)\n\n- New\n\n## v1.2.2 (2026-01-01)\n\n- Old\n"
+    )
+
+    def notes(tag):
+        command = ["bash", "-c", 'source "$1"; release_notes "$2"', "bash", str(GUARD), tag]
+        return subprocess.run(
+            command, cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    assert notes("v1.2.3") == "- New"
+    assert notes("v9.9.9") == ""

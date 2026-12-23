@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .engines import registry
-from .engines.base import normalize_format
+from .engines.base import Engine, normalize_format
 from .engines.cli import page_indexes, pixel_scale
 from .model import Document, Page
 from .page_ops import RASTER, convert_pages, destination, joined, pdf_pages, png_pages, run
@@ -15,11 +15,13 @@ from .report import Policy, Report, UnsupportedRoute
 
 
 def check_policy(policy: Policy) -> None:
+    """Reject anything but the two supported policies."""
     if policy not in ("editable", "fidelity"):
         raise ValueError(f"Unknown policy: {policy}")
 
 
 def convert(src: Path | str, dst: Path | str, *, policy: Policy) -> Report:
+    """Convert one file: a direct route, page export, then an outlined editable route."""
     check_policy(policy)
     src, dst = Path(src).absolute(), Path(dst).absolute()
     if src.resolve() == dst.resolve():
@@ -28,7 +30,8 @@ def convert(src: Path | str, dst: Path | str, *, policy: Policy) -> Report:
     s, d = normalize_format(src.suffix[1:]), normalize_format(dst.suffix[1:])
     if d == "png" and policy != "fidelity":
         raise UnsupportedRoute("raster targets accept only fidelity")
-    route_policy = "fidelity" if s in RASTER and d == "pdf" else policy
+    route_policy: Policy = "fidelity" if s in RASTER and d == "pdf" else policy
+    backend: Engine | None
     try:
         backend, _ = registry.route("convert", s, d, route_policy)
     except UnsupportedRoute:
@@ -78,10 +81,11 @@ def export(
     path: Path | str,
     *,
     policy: Policy,
-    pages=None,
+    pages: list[int] | None = None,
     fonts: str | None = None,
     dpi: int = 150,
 ) -> Report:
+    """Export selected pages; the suffix of `path` picks the target format."""
     check_policy(policy)
     if fonts is None:
         fonts = "outline" if policy == "fidelity" else "embed"
@@ -121,13 +125,15 @@ def export(
 
 
 def owner(page: Page) -> Document:
-    doc = getattr(page, "_document", None)
+    """Return the document a page belongs to."""
+    doc: Document | None = getattr(page, "_document", None)
     if doc is None:
         raise ValueError("Page must belong to a document")
     return doc
 
 
 def render(page: Page, path: Path | str, dpi: int = 150) -> Report:
+    """Rasterize one page to exactly `path`."""
     doc = owner(page)
     dst = destination(path, doc)
     with TemporaryDirectory(dir=dst.parent) as directory:

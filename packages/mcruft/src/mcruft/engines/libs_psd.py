@@ -12,6 +12,7 @@ from .cli import pixel_scale
 
 
 def capabilities() -> list[Capability]:
+    """Declare PSD inspection when psd-tools is installed."""
     if importlib.util.find_spec("psd_tools") is None:
         return []
     return [
@@ -21,6 +22,7 @@ def capabilities() -> list[Capability]:
 
 
 def inspect(src: Path) -> list[tuple[float, float]]:
+    """Return the canvas size in points, honouring the stored resolution."""
     from psd_tools import PSDImage
     from psd_tools.constants import Resource
 

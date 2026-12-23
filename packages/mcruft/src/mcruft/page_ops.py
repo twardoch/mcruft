@@ -6,6 +6,7 @@ from dataclasses import replace
 from itertools import groupby
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 from .engines import registry
 from .engines.base import Engine, normalize_format
@@ -13,10 +14,12 @@ from .engines.cli import pixel_scale
 from .model import Document, Page
 from .report import PackageError, Policy, Report, UnsupportedRoute
 
+# Sources that only have a fidelity route to PDF.
 RASTER = {"png", "jpg", "psd", "pcraft"}
 
 
 def destination(path: Path | str, doc: Document | None = None) -> Path:
+    """Resolve an output path, refusing to overwrite one of the document's assets."""
     dst = Path(path).absolute()
     if not dst.parent.is_dir():
         raise PackageError(f"Destination parent directory is missing: {dst.parent}")
@@ -25,12 +28,14 @@ def destination(path: Path | str, doc: Document | None = None) -> Path:
     return dst
 
 
-def run(op: str, src: Path, dst: Path, policy: Policy, *, engine=None, **opts) -> Report:
-    backend, _ = registry.route(op, src.suffix.lower()[1:], dst.suffix.lower()[1:], policy, engine)
+def run(op: str, src: Path, dst: Path, policy: Policy, **opts: Any) -> Report:
+    """Run one operation on the best available engine."""
+    backend, _ = registry.route(op, src.suffix[1:], dst.suffix[1:], policy)
     return backend.run(op, src.absolute(), dst.absolute(), policy=policy, **opts)
 
 
 def joined(op: str, policy: Policy | None, reports: list[Report], outputs: list[Path]) -> Report:
+    """Fold the reports of a pipeline into one, in execution order."""
     return Report(
         op,
         policy,
@@ -43,6 +48,7 @@ def joined(op: str, policy: Policy | None, reports: list[Report], outputs: list[
 
 
 def convert_pages(src: Path, dst: Path, policy: Policy, backend: Engine) -> Report:
+    """Convert a whole file through an engine that only exports pages."""
     pages = list(range(len(registry.inspect_file(src))))
     outputs = (
         [dst.with_name(f"{dst.stem}-{i:04d}.png") for i in pages]
@@ -58,12 +64,15 @@ def convert_pages(src: Path, dst: Path, policy: Policy, backend: Engine) -> Repo
 
 
 def group_pdf(doc: Document, pages: list[Page], dst: Path, policy: Policy) -> list[Report]:
+    """Write consecutive pages of one asset to a PDF, trying the routes in SPEC §5.2."""
     source = doc.assets[pages[0].source["asset"]].path
     indexes = [p.source["index"] for p in pages]
     fmt = normalize_format(source.suffix[1:])
     if fmt == "pdf":
         return [run("extract_pages", source, dst, "editable", pages=indexes)]
-    policies = ["fidelity"] if fmt in RASTER else list(dict.fromkeys([policy, "editable"]))
+    policies: list[Policy] = (
+        ["fidelity"] if fmt in RASTER else list(dict.fromkeys([policy, "editable"]))
+    )
     for candidate in policies:
         try:
             backend, _ = registry.route("export_pages", fmt, "pdf", candidate)
@@ -91,7 +100,9 @@ def group_pdf(doc: Document, pages: list[Page], dst: Path, policy: Policy) -> li
 def pdf_pages(
     doc: Document, pages: list[Page], dst: Path, fonts: str, policy: Policy
 ) -> list[Report]:
-    reports, parts = [], []
+    """Assemble pages from any mix of assets into one PDF, outlining text on request."""
+    reports: list[Report] = []
+    parts: list[Path] = []
     with TemporaryDirectory(dir=dst.parent) as directory:
         for n, (_, group) in enumerate(groupby(pages, lambda p: p.source["asset"])):
             part = Path(directory) / f"group-{n}.pdf"
@@ -114,6 +125,7 @@ def pdf_pages(
 def png_pages(
     doc: Document, pages: list[Page], dst: Path, dpi: int
 ) -> tuple[list[Report], list[Path]]:
+    """Render pages to PNG files numbered by position in the selection."""
     pixel_scale(dpi)
     outputs = [
         destination(dst.with_name(f"{dst.stem}-{n:04d}.png"), doc) for n in range(len(pages))

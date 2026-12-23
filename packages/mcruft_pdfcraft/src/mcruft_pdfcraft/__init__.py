@@ -1,5 +1,8 @@
 # this_file: packages/mcruft_pdfcraft/src/mcruft_pdfcraft/__init__.py
+"""mcruft engine for PdfCraft, driven through `pdfcraft-cli`."""
+
 from pathlib import Path
+from typing import Any
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
@@ -15,16 +18,19 @@ except ImportError:
 
 
 class PdfcraftEngine(CliEngine):
+    """Declare and run the PdfCraft routes; page indexes are 0-based, as everywhere in mcruft."""
+
     PRODUCT = "pdfcraft"
     MIN_VERSION = "0.13.0"
 
     def capabilities(self) -> list[Capability]:
+        routes: list[tuple[str, Policy]] = [("png", "fidelity"), ("pdf", "editable")]
         return [
             Capability("export_pages", "pdf", dst, policy, f"{self.PRODUCT}-cli {self.MIN_VERSION}")
-            for dst, policy in (("png", "fidelity"), ("pdf", "editable"))
+            for dst, policy in routes
         ]
 
-    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts) -> Report:
+    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
         src, dst = Path(src), Path(dst)
         self.check_route(op, src, dst, policy)
         pages = page_indexes(opts.get("pages"), len(PdfReader(src).pages))

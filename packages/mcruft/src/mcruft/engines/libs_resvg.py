@@ -4,6 +4,7 @@
 import importlib.util
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 from ..report import EngineFailed, Loss, Policy, Report
 from .base import Capability
@@ -11,6 +12,7 @@ from .cli import page_indexes, pixel_scale
 
 
 def capabilities() -> list[Capability]:
+    """Declare the SVG rasterizer when resvg-py is installed."""
     if importlib.util.find_spec("resvg_py") is None:
         return []
     return [
@@ -19,7 +21,8 @@ def capabilities() -> list[Capability]:
     ]
 
 
-def render(op: str, src: Path, dst: Path, policy: Policy, **opts) -> Report:
+def render(op: str, src: Path, dst: Path, policy: Policy, **opts: Any) -> Report:
+    """Render an SVG to `dst`, or to numbered PNG files for `export_pages`."""
     import resvg_py
 
     pixel_scale(opts.get("dpi", 150))  # validates dpi

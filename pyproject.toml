@@ -83,7 +83,12 @@ cache-keys = [
 members = ["packages/mcruft_*"]
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = [
+    "mypy>=2.5.0",
+    "pytest",
+    "pytest-cov>=7.1.0",
+    "ruff",
+]
 
 [tool.ruff]
 line-length = 100
@@ -92,3 +97,22 @@ target-version = "py312"
 [tool.pytest.ini_options]
 testpaths = ["packages"]
 addopts = "--import-mode=importlib"
+
+[tool.mypy]
+strict = true
+files = ["packages/*/src", "tools"]
+
+[[tool.mypy.overrides]]
+module = "pypdfium2.*"  # ships no type information
+ignore_missing_imports = true
+
+[tool.coverage.run]
+branch = true
+source = ["packages", "tools"]
+omit = ["*/tests/*", "*/__version__.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 100
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]

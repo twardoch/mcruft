@@ -19,6 +19,7 @@ PRODUCTS = ("vectorcraft", "deckcraft", "photocraft", "pdfcraft", "designcraft")
 
 
 def wheel_hash(data: bytes) -> str:
+    """Hash wheel content in the form RECORD files use."""
     return "sha256=" + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
 
 
@@ -30,6 +31,7 @@ def bundle(
     license_dir: Path | None = None,
     version: str | None = None,
 ) -> Path:
+    """Write a wheel holding one product CLI, its notices and licences; return its path."""
     if product not in PRODUCTS or arch != "arm64":
         raise ValueError("Only batch-1 products and arm64 wheels are supported")
     if (
@@ -37,10 +39,10 @@ def bundle(
         and re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version) is None
     ):
         raise ValueError("Release version must be a stable MAJOR.MINOR.PATCH")
-    binary = binary or shutil.which(f"{product}-cli")
-    if binary is None:
+    found = binary or shutil.which(f"{product}-cli")
+    if found is None:
         raise FileNotFoundError(f"Cannot find {product}-cli")
-    binary = Path(binary).absolute()
+    binary = Path(found).absolute()
     from_version = subprocess.run(
         [str(binary), "--version"], check=True, capture_output=True, text=True, timeout=30
     )
@@ -141,6 +143,7 @@ def bundle(
 
 
 def main() -> None:
+    """Parse the command line and print the path of the wheel built."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("product", choices=PRODUCTS)
     parser.add_argument("--binary", type=Path)

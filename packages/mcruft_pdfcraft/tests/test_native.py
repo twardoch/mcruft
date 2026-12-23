@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import mcruft
 import pytest
+from mcruft import EngineFailed, UnsupportedRoute
 from mcruft.engines import registry
 from mcruft.engines.lib import engine as lib
 from pypdf import PdfReader, PdfWriter
@@ -72,3 +73,17 @@ def test_native_signatures_and_routing_preference(monkeypatch, tmp_path):
     assert report.engine == "pdfcraft-native+pdfcraft-native", "Core must not pin PDF work to lib"
     assert any(call[0] == "page_count" for call in calls)
     assert all(isinstance(call[-1], str) for call in calls if call[0] in ("extract", "combine"))
+
+
+def test_native_when_route_or_binding_fails_then_specific_error(monkeypatch, tmp_path):
+    from mcruft_pdfcraft import native
+
+    def broken(paths, out):
+        raise RuntimeError("damaged xref")
+
+    monkeypatch.setattr(native, "import_module", lambda name: SimpleNamespace(combine=broken))
+    src = tmp_path / "a.pdf"
+    with pytest.raises(UnsupportedRoute, match="combine .pdf -> .png"):
+        native.engine.run("combine", src, tmp_path / "b.png", policy="editable")
+    with pytest.raises(EngineFailed, match="damaged xref"):
+        native.engine.run("combine", src, tmp_path / "b.pdf", policy="editable")

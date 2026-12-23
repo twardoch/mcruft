@@ -1,9 +1,12 @@
 # this_file: packages/mcruft/src/mcruft/engines/lib.py
+"""The always-available engine built on pypdf, python-pptx and Pillow."""
+
 import math
 import re
 import xml.etree.ElementTree as ET
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 from PIL import Image
 from pptx import Presentation
@@ -11,18 +14,19 @@ from pypdf import PdfReader, PdfWriter
 
 from ..report import EngineFailed, Loss, Policy, Report, UnsupportedRoute
 from . import libs_pdfium, libs_psd, libs_resvg
-from .base import Capability, Engine, normalize_format
+from .base import Capability, Engine
 from .cli import page_indexes, pixel_scale
 
 
 def svg_size(path: Path) -> tuple[float, float]:
+    """Read an SVG's size in points from absolute dimensions, else from its viewBox."""
     root = ET.parse(path).getroot()
     dimensions = [root.get(axis, "").strip() for axis in ("width", "height")]
     if "viewBox" in root.attrib and any(not value or value.endswith("%") for value in dimensions):
         values = [float(v) for v in re.split(r"[\s,]+", root.attrib["viewBox"].strip())]
         if len(values) != 4:
             raise UnsupportedRoute("SVG viewBox must have four numbers")
-        size = values[2] * 0.75, values[3] * 0.75
+        size = [values[2] * 0.75, values[3] * 0.75]
     else:
         units = {"": 0.75, "px": 0.75, "pt": 1, "mm": 72 / 25.4, "cm": 72 / 2.54, "in": 72}
         size = []
@@ -35,10 +39,12 @@ def svg_size(path: Path) -> tuple[float, float]:
             size.append(float(match[1]) * units[match[2] or ""])
     if not all(math.isfinite(v) and v > 0 for v in size):
         raise UnsupportedRoute("Page dimensions must be finite and positive")
-    return tuple(size)
+    return size[0], size[1]
 
 
 class LibEngine(Engine):
+    """Pure-Python inspection, PDF page assembly and optional rasterizers."""
+
     name, kind = "lib", "lib"
 
     def available(self) -> bool:
@@ -88,6 +94,9 @@ class LibEngine(Engine):
                 return sizes
             case ".pptx":
                 prs = Presentation(str(path))
+                # python-pptx reports EMU (12,700 per point); None means the size is undeclared.
+                if prs.slide_width is None or prs.slide_height is None:
+                    raise UnsupportedRoute("Presentation does not declare a slide size")
                 return [(prs.slide_width / 12700, prs.slide_height / 12700)] * len(prs.slides)
             case ".svg":
                 return [svg_size(path)]
@@ -102,24 +111,15 @@ class LibEngine(Engine):
             case _:
                 return super().inspect(path)
 
-    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts) -> Report:
-        if (
-            not any(
-                (c.op, normalize_format(c.src), normalize_format(c.dst), c.policy)
-                == (
-                    op,
-                    normalize_format(Path(src).suffix[1:]),
-                    normalize_format(Path(dst).suffix[1:]),
-                    policy,
-                )
-                for c in self.capabilities()
-            )
-            or op == "inspect"
+    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
+        src, dst = Path(src), Path(dst)
+        if op == "inspect" or not any(
+            c.matches(op, src.suffix[1:], dst.suffix[1:], policy) for c in self.capabilities()
         ):
             raise UnsupportedRoute(f"lib: {op} ({policy})")
-        if Path(src).suffix.lower() == ".svg":
+        if src.suffix.lower() == ".svg":
             return libs_resvg.render(op, src, dst, policy, **opts)
-        if op == "export_pages" and Path(src).suffix.lower() == ".pdf":
+        if op == "export_pages" and src.suffix.lower() == ".pdf":
             return libs_pdfium.export_pages(src, dst, policy, **opts)
         if op == "export_pages":
             return self.render_image(src, dst, policy, **opts)
@@ -140,20 +140,21 @@ class LibEngine(Engine):
             raise EngineFailed(f"lib {op}: {exc}") from exc
         finally:
             writer.close()
-        return Report(op, policy, self.name, self.version(), [Path(dst)])
+        return Report(op, policy, self.name, self.version(), [dst])
 
-    def render_image(self, src: Path, dst: Path, policy: Policy, **opts) -> Report:
+    def render_image(self, src: Path, dst: Path, policy: Policy, **opts: Any) -> Report:
+        """Resample a raster image to the requested DPI as numbered PNG files."""
         pages = page_indexes(opts.get("pages"), 1)
         dpi = opts.get("dpi", 150)
         scale = pixel_scale(dpi)
-        size = tuple(max(1, round(v * scale)) for v in self.inspect(src)[0])
+        width, height = (max(1, round(v * scale)) for v in self.inspect(src)[0])
         outputs = []
         losses = []
         try:
             with Image.open(src) as image:
                 if image.info.get("icc_profile"):
                     losses.append(Loss("effects", "ICC profile not kept"))
-                rendered = image.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+                rendered = image.convert("RGBA").resize((width, height), Image.Resampling.LANCZOS)
                 for page in pages:
                     out = dst.with_name(f"{dst.stem}-{page:04d}.png")
                     rendered.save(out, dpi=(dpi, dpi), icc_profile=None)

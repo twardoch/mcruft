@@ -1,7 +1,10 @@
 # this_file: packages/mcruft_vectorcraft/src/mcruft_vectorcraft/__init__.py
+"""mcruft engine for VectorCraft, driven through `vectorcraft-cli`."""
+
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
@@ -16,7 +19,7 @@ except ImportError:
     __version__ = version("mcruft-vectorcraft")
 
 
-CONVERSIONS = [
+CONVERSIONS: list[tuple[str, str, Policy]] = [
     ("svg", "pdf", "editable"),
     ("svg", "png", "fidelity"),
     ("svg", "ai", "editable"),
@@ -30,11 +33,13 @@ CONVERSIONS = [
 
 
 class VectorcraftEngine(CliEngine):
+    """Declare and run the VectorCraft routes; page indexes are 0-based, as everywhere in mcruft."""
+
     PRODUCT = "vectorcraft"
     MIN_VERSION = "0.16.0"
 
     def capabilities(self) -> list[Capability]:
-        routes = [("convert", *row) for row in CONVERSIONS]
+        routes: list[tuple[str, str, str, Policy]] = [("convert", *row) for row in CONVERSIONS]
         routes += [
             ("outline_text", src, dst, "fidelity")
             for src in ("pdf", "svg", "vectorcraft", "ai")
@@ -53,11 +58,27 @@ class VectorcraftEngine(CliEngine):
         # VectorCraft info uses [x, y, width, height], unlike DesignCraft bounds.
         return [(float(a["rect"][2]), float(a["rect"][3])) for a in info["artboards"]]
 
-    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts) -> Report:
+    def pdf_options(self, dst: Path, policy: Policy) -> list[str]:
+        """Keep the native document inside editable PDFs.
+
+        CLI 0.16 embedded it by default and rejects the flag; later CLIs embed it only on request.
+        Partial page selections cannot carry it, and the CLI then says so in its warnings.
+        """
+        flag = "--preserve-editing"
+        if (
+            dst.suffix.lower() != ".pdf"
+            or policy != "editable"
+            or flag not in self.call(["--help"])
+        ):
+            return []
+        return [flag]
+
+    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
         src, dst = Path(src), Path(dst)
         self.check_route(op, src, dst, policy)
         report = self.report(op, policy, [dst])
-        args = ["convert", src, dst]
+        options = self.pdf_options(dst, policy)
+        args: list[str | Path] = ["convert", src, dst]
         if op == "outline_text":
             args = [
                 "run",
@@ -103,7 +124,7 @@ class VectorcraftEngine(CliEngine):
                 with TemporaryDirectory(dir=dst.parent) as directory, PdfWriter() as writer:
                     for index, page in enumerate(pages):
                         part = Path(directory) / f"{index}.pdf"
-                        self.call([*args[:2], part, "--artboard", str(page)], report)
+                        self.call(["convert", src, part, "--artboard", str(page), *options], report)
                         writer.append(PdfReader(part))
                     writer.write(dst)
                 return report
@@ -116,7 +137,7 @@ class VectorcraftEngine(CliEngine):
             args += ["--scale", str(pixel_scale(opts.get("dpi", 150)))]
         if dst.suffix.lower() in (".png", ".psd"):
             report.losses.append(Loss("raster", "vector artwork rasterised"))
-        self.call(args, report)
+        self.call([*args, *options], report)
         return report
 
 

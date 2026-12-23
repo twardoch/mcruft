@@ -5,6 +5,7 @@ import mimetypes
 import os
 import shutil
 import tempfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -18,27 +19,30 @@ from .report import Report, UnsupportedRoute
 
 
 def previews(doc: Document, root: Path) -> Report:
+    """Give every page a current single-page PDF preview, reusing valid ones."""
     reports = []
     pending = []
     with tempfile.TemporaryDirectory(dir=root) as directory:
         for n, page in enumerate(doc.pages):
-            previous = doc.assets.get(page.preview)
+            previous = doc.assets.get(page.preview or "")
             source = doc.assets[page.source["asset"]]
             path = member(root, f"previews/page-{n:04d}.pdf")
-            valid = (
+            reusable = (
                 previous
+                if previous
                 and previous.role == "preview"
                 and previous.derived_from == source.id
                 and previous.path.is_file()
                 and digest(previous.path) == previous.sha256
                 and digest(source.path) == source.sha256
+                else None
             )
-            if valid and previous.path == path:
+            if reusable and reusable.path == path:
                 continue
             staged = Path(directory) / path.name
-            if valid:
-                shutil.copyfile(previous.path, staged)
-                via = previous.via
+            if reusable:
+                shutil.copyfile(reusable.path, staged)
+                via = reusable.via
             else:
                 report = export(doc, staged, policy="editable", pages=[n], fonts="embed")
                 reports.append(report)
@@ -66,7 +70,7 @@ def previews(doc: Document, root: Path) -> Report:
 
 
 @contextmanager
-def edit_in(page: Page, engine: str):
+def edit_in(page: Page, engine: str) -> Iterator[Path]:
     """Register changed edits before inspection; inspection errors retain the old size and propagate.
 
     A failed body leaves the document unchanged but preserves a changed working file.

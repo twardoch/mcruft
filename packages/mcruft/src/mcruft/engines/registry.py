@@ -1,4 +1,6 @@
 # this_file: packages/mcruft/src/mcruft/engines/registry.py
+"""Engine discovery and capability-based routing."""
+
 from importlib.metadata import entry_points
 from pathlib import Path
 
@@ -9,11 +11,13 @@ _registered: dict[str, Engine] = {}
 
 
 def register(engine: Engine) -> None:
+    """Add an engine for this process, replacing any entry point of the same name."""
     _registered[engine.name] = engine
 
 
 def discover() -> list[Engine]:
-    engines = {ep.name: ep.load() for ep in entry_points(group="mcruft.engines")}
+    """Load installed entry points plus engines registered in this process."""
+    engines: dict[str, Engine] = {ep.name: ep.load() for ep in entry_points(group="mcruft.engines")}
     engines.update(_registered)
     return list(engines.values())
 
@@ -21,6 +25,7 @@ def discover() -> list[Engine]:
 def route(
     op: str, src_fmt: str, dst_fmt: str, policy: Policy, engine: str | None = None
 ) -> tuple[Engine, Capability]:
+    """Pick the best available route: verified first, then native, lib, CLI, MCP."""
     if policy not in ("editable", "fidelity"):
         raise UnsupportedRoute(f"Unknown policy: {policy}")
     src_fmt, dst_fmt = normalize_format(src_fmt), normalize_format(dst_fmt)
@@ -34,8 +39,7 @@ def route(
         for e in available_engines
         if (engine is None or e.name == engine) and e.available()
         for cap in e.capabilities()
-        if (cap.op, normalize_format(cap.src), normalize_format(cap.dst), cap.policy)
-        == (op, src_fmt, dst_fmt, policy)
+        if cap.matches(op, src_fmt, dst_fmt, policy)
     ]
     if not candidates:
         raise UnsupportedRoute(
@@ -46,12 +50,14 @@ def route(
 
 
 def inspect_file(path: Path) -> list[tuple[float, float]]:
+    """Return page sizes in points using whichever engine can read the file."""
     fmt = path.suffix.lower().lstrip(".")
     engine, _ = route("inspect", fmt, fmt, "editable")
     return engine.inspect(path)
 
 
 def engines() -> list[EngineInfo]:
+    """Describe every known engine; one that fails its probe is reported unavailable."""
     result = []
     for engine in discover():
         try:

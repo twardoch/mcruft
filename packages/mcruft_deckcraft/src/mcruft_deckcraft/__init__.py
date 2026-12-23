@@ -1,7 +1,10 @@
 # this_file: packages/mcruft_deckcraft/src/mcruft_deckcraft/__init__.py
+"""mcruft engine for DeckCraft, driven through `deckcraft-cli`."""
+
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
@@ -19,16 +22,20 @@ CONVERSIONS = [("pptx", "deckcraft"), ("deckcraft", "pptx"), ("pptx", "pdf"), ("
 
 
 class DeckcraftEngine(CliEngine):
+    """Declare and run the DeckCraft routes; page indexes are 0-based, as everywhere in mcruft."""
+
     PRODUCT = "deckcraft"
     MIN_VERSION = "0.10.0"
 
     def capabilities(self) -> list[Capability]:
-        routes = [("convert", src, dst, "editable") for src, dst in CONVERSIONS]
-        routes += [
-            ("export_pages", src, dst, policy)
-            for src in ("pptx", "deckcraft")
-            for dst, policy in (("pdf", "editable"), ("png", "fidelity"))
+        routes: list[tuple[str, str, str, Policy]] = [
+            ("convert", src, dst, "editable") for src, dst in CONVERSIONS
         ]
+        for src in ("pptx", "deckcraft"):
+            routes += [
+                ("export_pages", src, "pdf", "editable"),
+                ("export_pages", src, "png", "fidelity"),
+            ]
         routes += [
             ("build_deck", "png", "pptx", "fidelity"),
             ("inspect", "deckcraft", "deckcraft", "editable"),
@@ -40,12 +47,14 @@ class DeckcraftEngine(CliEngine):
         if path.suffix.lower() != ".deckcraft":
             return super().inspect(path)
         info = json.loads(self.call(["info", path]))
-        return [tuple(map(float, info["slideSize"]))] * len(info["slides"])
+        width, height = info["slideSize"]
+        return [(float(width), float(height))] * len(info["slides"])
 
-    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts) -> Report:
+    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
         src, dst = Path(src), Path(dst)
         self.check_route(op, src, dst, policy)
         report = self.report(op, policy, [dst])
+        args: list[str | Path]
         if op == "build_deck":
             images = [Path(p).absolute() for p in opts.get("images") or []]
             if not images:

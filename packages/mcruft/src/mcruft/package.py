@@ -1,4 +1,6 @@
 # this_file: packages/mcruft/src/mcruft/package.py
+"""Read and write `.mcruft` package folders safely."""
+
 import hashlib
 import json
 import os
@@ -8,19 +10,21 @@ import warnings
 from copy import deepcopy
 from dataclasses import asdict, replace
 from importlib.metadata import version
-from itertools import count
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from .model import Asset, Document, Media, Page, timestamp
 from .report import PackageError, Report, UnsupportedSchema
 
 
 def digest(path: Path) -> str:
+    """Return a file's SHA-256 as hex."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def member(root: Path, name: str) -> Path:
+    """Resolve a manifest path, rejecting traversal, absolute paths and symlinks."""
     relative = PurePosixPath(name)
     if not name or relative.is_absolute() or ".." in relative.parts or "\\" in name:
         raise PackageError(f"Unsafe package path: {name}")
@@ -35,14 +39,17 @@ def member(root: Path, name: str) -> Path:
 
 
 def copy_asset(asset: Asset, root: Path) -> Path:
+    """Copy an asset into its role folder under a free name; keep files already inside."""
     folder = {"source": "assets", "derived": "derived", "preview": "previews"}[asset.role]
     directory = member(root, folder)
     directory.mkdir(parents=True, exist_ok=True)
     source = Path(asset.path).absolute()
     if source.resolve().is_relative_to(root.resolve()):
         return member(root, source.resolve().relative_to(root.resolve()).as_posix())
-    for number in count():
+    number = 0
+    while True:
         suffix = f"-{number}" if number else ""
+        number += 1
         target = member(root, f"{folder}/{source.stem}{suffix}{source.suffix}")
         try:
             stream = target.open("xb")
@@ -58,9 +65,11 @@ def copy_asset(asset: Asset, root: Path) -> Path:
 
 
 def save(doc: Document, path: Path | str | None = None, *, previews: bool = False) -> Report:
-    if path is None and doc.path is None:
+    """Write assets and manifest; `doc` is updated only once the manifest is in place."""
+    target = path if path is not None else doc.path
+    if target is None:
         raise PackageError("An unsaved document needs a package path")
-    root = Path(path if path is not None else doc.path).absolute()
+    root = Path(target).absolute()
     if root.is_symlink():
         raise PackageError("Package root must not be a symlink")
     try:
@@ -85,7 +94,7 @@ def save(doc: Document, path: Path | str | None = None, *, previews: bool = Fals
             for key, asset in staged.assets.items()
         }
         meta = {**doc.meta, "modified": timestamp()}
-        data = {
+        data: dict[str, Any] = {
             "schema_version": 1,
             "generator": f"mcruft {version('mcruft')}",
             "meta": meta,
@@ -100,28 +109,22 @@ def save(doc: Document, path: Path | str | None = None, *, previews: bool = Fals
         }
         for item in data["assets"].values():
             item["path"] = item["path"].relative_to(root).as_posix()
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w", dir=root, delete=False, encoding="utf-8"
-            ) as stream:
-                temporary = Path(stream.name)
-                json.dump(data, stream, indent=2)
-                stream.write("\n")
+        # Replace the manifest in one step, so a failed save keeps the previous package readable.
+        with tempfile.TemporaryDirectory(dir=root) as directory:
+            temporary = Path(directory) / manifest.name
+            temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             os.replace(temporary, manifest)
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise PackageError(f"Cannot save package {root}: {exc}") from exc
     doc.path, doc.assets, doc.meta = root, assets, meta
-    for page, staged_page in zip(doc.pages, staged.pages):
+    for page, staged_page in zip(doc.pages, staged.pages, strict=True):
         page.preview = staged_page.preview
     report.outputs = [manifest]
     return report
 
 
 def load(path: Path | str) -> Document:
+    """Open a package, warning when an asset no longer matches its checksum."""
     root = Path(path).absolute()
     if root.is_symlink():
         raise PackageError("Package root must not be a symlink")
@@ -154,6 +157,7 @@ def load(path: Path | str) -> Document:
 
 
 def refresh(doc: Document) -> Report:
+    """Accept externally changed assets and drop previews that depended on them."""
     report = Report("refresh")
     try:
         hashes = {key: digest(asset.path) for key, asset in doc.assets.items()}
@@ -161,7 +165,7 @@ def refresh(doc: Document) -> Report:
         raise PackageError(f"Cannot refresh assets: {exc}") from exc
     changed = {key for key, asset in doc.assets.items() if asset.sha256 != hashes[key]}
     for page in doc.pages:
-        preview = doc.assets.get(page.preview)
+        preview = doc.assets.get(page.preview or "")
         if (
             page.source["asset"] in changed
             or page.preview in changed

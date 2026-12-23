@@ -1,4 +1,6 @@
 # this_file: packages/mcruft/src/mcruft/report.py
+"""Policies, loss reports and the exception hierarchy shared by every engine."""
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -32,6 +34,8 @@ class PackageError(McruftError):
 
 @dataclass
 class Loss:
+    """One known degradation; `page` is a 0-based index when it affects a single page."""
+
     kind: Literal["raster", "fonts", "layout", "effects", "media", "unsupported"]
     detail: str
     page: int | None = None
@@ -39,6 +43,8 @@ class Loss:
 
 @dataclass
 class Report:
+    """What an operation did: engine used, files written, losses and engine warnings."""
+
     op: str
     policy: Policy | None = None
     engine: str = "mcruft"

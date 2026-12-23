@@ -1,4 +1,6 @@
 # this_file: packages/mcruft/src/mcruft/__init__.py
+"""Assemble, convert and export paged documents with explicit policies and loss reports."""
+
 from pathlib import Path
 
 from .engines.base import Capability, Engine, EngineInfo
@@ -58,12 +60,14 @@ __all__ = [
 
 
 def new(title: str = "") -> Document:
+    """Create an empty in-memory document."""
     doc = Document()
     doc.meta["title"] = title
     return doc
 
 
 def open(path: Path | str) -> Document:
+    """Load a `.mcruft` package folder, or wrap any supported file in a new document."""
     path = Path(path)
     if path.is_dir():
         return load(path)
@@ -73,8 +77,10 @@ def open(path: Path | str) -> Document:
 
 
 def convert_editable(src: Path | str, dst: Path | str) -> Report:
+    """Convert while keeping structure, even where appearance may shift."""
     return convert(src, dst, policy="editable")
 
 
 def convert_fidelity(src: Path | str, dst: Path | str) -> Report:
+    """Convert while keeping appearance, even where editability is lost."""
     return convert(src, dst, policy="fidelity")

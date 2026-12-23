@@ -1,4 +1,6 @@
 # this_file: packages/mcruft/src/mcruft/mcp.py
+"""Optional MCP sessions with the ArtCraft CLIs' built-in stdio servers."""
+
 from __future__ import annotations
 
 from contextlib import AsyncExitStack
@@ -22,6 +24,7 @@ class McpSession:
         write_root: Path,
         extra_args: list[str] | None = None,
     ) -> McpSession:
+        """Start `<cli> mcp`, limited to the given file roots, and initialize the session."""
         if self._session is not None:
             raise RuntimeError("MCP session is already open")
         try:
@@ -53,11 +56,13 @@ class McpSession:
         return self
 
     async def call(self, tool: str, args: dict[str, Any]) -> Any:
+        """Call one server tool and return its raw MCP result."""
         if self._session is None:
             raise EngineUnavailable("MCP session is not open")
         return await self._session.call_tool(tool, args)
 
     async def close(self) -> None:
+        """Stop the server; safe to call more than once."""
         try:
             await self._stack.aclose()
         finally:
@@ -68,5 +73,5 @@ class McpSession:
             raise EngineUnavailable("Open the MCP session before entering its context")
         return self
 
-    async def __aexit__(self, *exc) -> None:
+    async def __aexit__(self, *exc: object) -> None:
         await self.close()

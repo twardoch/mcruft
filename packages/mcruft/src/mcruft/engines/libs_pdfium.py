@@ -6,6 +6,7 @@ from contextlib import closing
 from importlib.metadata import version
 from pathlib import Path
 from threading import Lock
+from typing import Any
 
 from ..report import EngineFailed, Loss, Policy, Report
 from .base import Capability
@@ -15,6 +16,7 @@ PDFIUM_LOCK = Lock()
 
 
 def capabilities() -> list[Capability]:
+    """Declare the PDF rasterizer when pypdfium2 is installed."""
     if importlib.util.find_spec("pypdfium2") is None:
         return []
     return [
@@ -24,7 +26,8 @@ def capabilities() -> list[Capability]:
     ]
 
 
-def export_pages(src: Path, dst: Path, policy: Policy, **opts) -> Report:
+def export_pages(src: Path, dst: Path, policy: Policy, **opts: Any) -> Report:
+    """Render selected pages to numbered PNG files."""
     dpi = opts.get("dpi", 150)
     scale = pixel_scale(dpi)
     outputs = []

@@ -3,6 +3,7 @@
 
 from importlib import import_module
 from pathlib import Path
+from typing import Any
 
 from mcruft.engines.base import Capability, Engine
 from mcruft.engines.cli import page_indexes
@@ -10,6 +11,8 @@ from mcruft.report import EngineFailed, EngineUnavailable, Policy, Report, Unsup
 
 
 class PdfcraftNativeEngine(Engine):
+    """In-process page extraction and combining; needs the separate native wheel."""
+
     name, kind = "pdfcraft-native", "native"
 
     def available(self) -> bool:
@@ -26,7 +29,7 @@ class PdfcraftNativeEngine(Engine):
             for policy in ("editable", "fidelity")
         ]
 
-    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts) -> Report:
+    def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
         try:
             native = import_module("mcruft_pdfcraft_native")
         except ImportError as exc:

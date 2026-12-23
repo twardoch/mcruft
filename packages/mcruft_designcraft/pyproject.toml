@@ -6,7 +6,7 @@ description = "IDML page-layout conversion and PDF/PNG export for mcruft"
 readme = "README.md"
 dynamic = ["version"]
 requires-python = ">=3.12"
-dependencies = ["mcruft"]
+dependencies = ["mcruft", "pypdf"]
 
 [project.urls]
 Documentation = "https://code.twardoch.com/mcruft/"
