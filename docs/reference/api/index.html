@@ -522,6 +522,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guide/media/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Video and audio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guide/mcp/" class="md-nav__link">
         
   
@@ -1186,10 +1214,14 @@ need suitable available backends. A page selection is a list of zero-based index
 <p><code>Page</code> has <code>id</code>, <code>size</code>, <code>source</code>, <code>preview</code> and <code>frames</code>.
 <code>source</code> is <code>{"asset": asset_id, "index": native_page_index}</code>.
 <code>page.render(path, dpi=150)</code> returns a fidelity <code>Report</code>.
+<code>page.load_frames()</code> fills and returns <code>frames</code>; it needs DeckCraft or DesignCraft.
 <code>page.edit_in(engine)</code> is a synchronous context manager yielding a working <code>Path</code>.</p>
 <p><code>Asset</code> stores <code>id</code>, <code>path</code>, <code>media_type</code>, <code>sha256</code>, <code>role</code>, <code>derived_from</code> and <code>via</code>.
-Roles are <code>source</code>, <code>derived</code> and <code>preview</code>. <code>Frame</code> and <code>Media</code> describe future-facing
-model data; frame-level editing and time-based processing are outside the MVP.</p>
+Roles are <code>source</code>, <code>derived</code> and <code>preview</code>. <code>Frame</code> has <code>id</code>, <code>kind</code>,
+<code>bbox</code>, <code>rotation</code>, <code>text</code> and <code>children</code>; <code>frame.set_text(text)</code> returns a <code>Report</code>.
+<code>Media</code> has <code>id</code>, <code>asset</code>, <code>kind</code>
+and <code>duration_s</code>; see <a href="../../guide/media/">Video and audio</a> for <code>doc.add_media</code>,
+<code>doc.keyframes_to_pages</code>, <code>doc.pages_to_keyframes</code> and <code>page.place_media</code>.</p>
 <h2 id="reports-and-errors">Reports and errors<a class="headerlink" href="#reports-and-errors" title="Permanent link">&para;</a></h2>
 <p><code>Report</code> fields: <code>op</code>, <code>policy</code>, <code>engine</code>, <code>engine_version</code>, <code>outputs</code>, <code>losses</code>, <code>warnings</code>.
 <code>Loss</code> fields: <code>kind</code>, <code>detail</code>, optional <code>page</code>. Kinds are <code>raster</code>, <code>fonts</code>, <code>layout</code>,

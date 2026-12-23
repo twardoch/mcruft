@@ -522,6 +522,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guide/media/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Video and audio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guide/mcp/" class="md-nav__link">
         
   
@@ -936,6 +964,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#53-laid-out-documents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Laid-out documents
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -961,13 +1000,30 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="7. Round trip to a specialist engine">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-frames" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Frames
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
-  <a href="#8-time-based-media-batch-2" class="md-nav__link">
+  <a href="#8-time-based-media" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8. Time-based media (batch 2)
+        8. Time-based media
       
     </span>
   </a>
@@ -1187,6 +1243,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#53-laid-out-documents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Laid-out documents
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1212,13 +1279,30 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="7. Round trip to a specialist engine">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-frames" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Frames
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
-  <a href="#8-time-based-media-batch-2" class="md-nav__link">
+  <a href="#8-time-based-media" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8. Time-based media (batch 2)
+        8. Time-based media
       
     </span>
   </a>
@@ -1300,7 +1384,7 @@ run on the cited input; ~ is documented but not run; ✗ is unsupported, with a 
   meta: title, created, modified
   assets: {asset_id: Asset}
   pages: [Page]
-  media: [Media]                # stored and referenced only in the MVP (§8)
+  media: [Media]                # see §8
 
 Asset                           # one file inside the package (or an external path before saving)
   id, path, media_type, sha256
@@ -1312,11 +1396,11 @@ Page
   id, size: (w, h) pt
   source: {asset: asset_id, index: int}   # page/slide/artboard inside the asset
   preview: asset_id | None                # single-page PDF (role=preview)
-  frames: [Frame]                         # in memory only; empty in the MVP
+  frames: [Frame]                         # in memory only; filled by page.load_frames()
 
-Frame                           # discriminated on `kind`; filled by later engines
+Frame                           # discriminated on `kind`; see §7.1
   id, kind: text | vector | image | media | group
-  bbox: (x, y, w, h) pt, rotation: deg
+  bbox: (x, y, w, h) pt, axis-aligned, from the page's top left; rotation: deg, clockwise
   asset: asset_id | None, text: str | None, children: [Frame], time: (start_s, end_s) | None
 
 Media
@@ -1367,7 +1451,9 @@ pages and becomes one implicit page.</p>
 <p>An engine wraps one backend and declares capabilities:</p>
 <div class="highlight"><pre><span></span><code>Capability(op, src, dst, policy, verified_with: "&lt;engine&gt; &lt;version&gt;" | None, note)
 backend kinds: cli | mcp | native | lib
-ops: convert, export_pages, outline_text, build_deck, extract_pages, combine   (+ Engine.inspect(path))
+ops: convert, export_pages, outline_text, build_deck, extract_pages, combine, set_text,
+     place_media, export_stills, build_video
+     (+ Engine.inspect(path), Engine.frames(path, index), Engine.probe(path))
 </code></pre></div>
 <ul>
 <li>
@@ -1564,6 +1650,11 @@ ops: convert, export_pages, outline_text, build_deck, extract_pages, combine   (
 <p>The pass runs <code>vectorcraft-cli run --in in.pdf --cmd select.all --cmd type.createOutlines --export out.pdf</code>. It is verified for 1-page and 4-page PDFs (no <code>/FontFile</code> remains). Because VectorCraft
 re-imports the PDF, the Report always adds <code>Loss(kind="layout", detail="re-imported via VectorCraft: links, annotations and forms may be dropped")</code> and passes VectorCraft's warnings
 through, for example CMYK conversion of RGB images.</p>
+<p>VectorCraft refuses the command when it can select no text, as in a scan or a blank page. The pass then copies the
+document when source and target formats match, exports it without outlining otherwise, and adds a
+warning in both cases. Locked layers are unlocked first. Every result is checked for live
+text left in hidden layers, forms or annotations (Loss <code>fonts</code>). When VectorCraft re-imports a PDF
+with layers, it flattens the visible ones and drops hidden ones (Loss <code>unsupported</code>).</p>
 <h3 id="52-document-export-pipeline">5.2 Document export pipeline<a class="headerlink" href="#52-document-export-pipeline" title="Permanent link">&para;</a></h3>
 <p>Adapters keep these guarantees whatever the installed CLI's defaults are:</p>
 <ul>
@@ -1571,7 +1662,11 @@ through, for example CMYK conversion of RGB images.</p>
   VectorCraft), the adapter exports each page once or singly and assembles the PDF with pypdf.</li>
 <li>Editable PDFs from VectorCraft embed the native document. CLIs that no longer do so by
   default get <code>--preserve-editing</code>; a partial selection cannot carry it and yields a warning. Combining
-  several source files or outlining text drops it.</li>
+  several source files or outlining text drops it, reported as Loss <code>unsupported</code>; repeating pages
+  drops it with a warning. An outlined PDF embeds VectorCraft's outlined copy, also with a warning.</li>
+<li>Extracted and combined pages keep the visibility and locks of PDF layers.</li>
+<li>Every part must have as many pages as requested; otherwise the export fails and leaves an existing
+  target untouched.</li>
 </ul>
 <p><code>doc.export(path, policy=…)</code> over pages from several assets proceeds as follows:</p>
 <ol>
@@ -1609,6 +1704,57 @@ through, for example CMYK conversion of RGB images.</p>
 <p><code>policy="fidelity"</code> implies <code>fonts="outline"</code> and <code>policy="editable"</code> implies <code>fonts="embed"</code>.
 The caller may override <code>fonts</code>. A <code>.png</code> target writes <code>stem-0000.png</code>, and so on, one per page;
 a <code>.pptx</code> target uses the pages → deck route.</p>
+<h3 id="53-laid-out-documents">5.3 Laid-out documents<a class="headerlink" href="#53-laid-out-documents" title="Permanent link">&para;</a></h3>
+<p>WordCraft, GridCraft, FigCraft, CADCraft and LightCraft share one adapter base. It exports the whole
+document to PDF, takes the requested pages with pypdf and renders PNG pages with pypdfium2. The CLIs'
+own page selection sorts or drops pages, and plain <code>convert</code> covers only part of some documents.</p>
+<table>
+<thead>
+<tr>
+<th>Sources</th>
+<th>One page is</th>
+<th>Policy and losses</th>
+<th>Other targets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>docx, odt, rtf</td>
+<td>a laid-out page</td>
+<td><code>editable</code></td>
+<td>each other, html, md, txt</td>
+</tr>
+<tr>
+<td>xlsx</td>
+<td>a printed page of the visible sheets</td>
+<td><code>editable</code></td>
+<td>csv: active sheet, with a Loss</td>
+</tr>
+<tr>
+<td>figcraft, fig, penpot</td>
+<td>a top-level frame</td>
+<td><code>editable</code></td>
+<td>each other</td>
+</tr>
+<tr>
+<td>dxf, dwg</td>
+<td>the model space (page 0), then each layout</td>
+<td><code>editable</code>; Loss <code>fonts</code>, as stroke fonts become lines</td>
+<td>each other</td>
+</tr>
+<tr>
+<td>dng, tiff, webp, avif</td>
+<td>the developed photo, 1 px = 1 pt</td>
+<td><code>fidelity</code> for both policies, like other images</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p><code>fidelity</code> PDFs add the outline pass (§5.1), as for every route that keeps live text. None of these
+adapters declares pdf, png, jpg, svg or pptx sources, so existing routes do not change.</p>
+<p>EffectCraft treats the active composition of an <code>.ecproj</code> as a video (§8) and renders it to mp4.
+Multi-page TIFFs contribute their first image, with a Loss. SoundCraft reads audio durations and converts to 24-bit wav, aiff or flac. Audio and video routes are
+<code>fidelity</code> only.</p>
 <h2 id="6-python-api-mvp">6. Python API (MVP)<a class="headerlink" href="#6-python-api-mvp" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">mcruft</span>
 
@@ -1627,14 +1773,26 @@ a <code>.pptx</code> target uses the pages → deck route.</p>
 <span class="n">mcruft</span><span class="o">.</span><span class="n">convert_editable</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">dst</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Report</span>   <span class="c1"># == convert(policy="editable")</span>
 <span class="n">mcruft</span><span class="o">.</span><span class="n">convert_fidelity</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">dst</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Report</span>   <span class="c1"># == convert(policy="fidelity")</span>
 <span class="n">page</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Report</span>          <span class="c1"># always fidelity</span>
+<span class="n">page</span><span class="o">.</span><span class="n">load_frames</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Frame</span><span class="p">]</span>             <span class="c1"># pptx, deckcraft, idml, designcraft</span>
+<span class="n">frame</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Report</span>                <span class="c1"># text frames; edits a derived copy</span>
+<span class="n">page</span><span class="o">.</span><span class="n">place_media</span><span class="p">(</span><span class="n">media</span><span class="p">,</span> <span class="n">rect</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Report</span>       <span class="c1"># pptx, deckcraft</span>
+
+<span class="n">doc</span><span class="o">.</span><span class="n">add_media</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Media</span>                  <span class="c1"># §8</span>
+<span class="n">doc</span><span class="o">.</span><span class="n">keyframes_to_pages</span><span class="p">(</span><span class="n">media</span><span class="p">,</span> <span class="n">times</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Page</span><span class="p">]</span>
+<span class="n">doc</span><span class="o">.</span><span class="n">pages_to_keyframes</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">seconds</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">pages</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">fps</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Report</span>
 
 <span class="n">mcruft</span><span class="o">.</span><span class="n">engines</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">EngineInfo</span><span class="p">]</span>          <span class="c1"># name, kind, available, version, capabilities</span>
 
 <span class="n">Report</span><span class="p">:</span> <span class="n">op</span><span class="p">,</span> <span class="n">policy</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">engine_version</span><span class="p">,</span> <span class="n">outputs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">],</span> <span class="n">losses</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Loss</span><span class="p">],</span> <span class="n">warnings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
 <span class="n">Loss</span><span class="p">:</span> <span class="n">kind</span> <span class="p">(</span><span class="s2">"raster"</span><span class="o">|</span><span class="s2">"fonts"</span><span class="o">|</span><span class="s2">"layout"</span><span class="o">|</span><span class="s2">"effects"</span><span class="o">|</span><span class="s2">"media"</span><span class="o">|</span><span class="s2">"unsupported"</span><span class="p">),</span> <span class="n">detail</span><span class="p">,</span> <span class="n">page</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
 </code></pre></div>
+<p><code>Loss.page</code> is the 0-based position in the exported selection, the same number PNG files carry. A step
+that works on several pages of one asset repeats its loss for each of them. It is <code>None</code> for losses
+of a step that processes the whole result, such as the outline pass, and for <code>convert</code>.</p>
 <p>Errors: <code>McruftError</code> → <code>UnsupportedRoute</code>, <code>EngineUnavailable</code>, <code>EngineFailed</code> (non-zero exit;
-includes the stderr tail and the command line), <code>UnsupportedSchema</code>, <code>PackageError</code>.</p>
+includes the command line and the end of stderr, or of stdout if stderr is empty; also a file that a format library cannot parse),
+<code>UnsupportedSchema</code>, <code>PackageError</code>. Opening a missing file raises
+<code>FileNotFoundError</code>.</p>
 <h2 id="7-round-trip-to-a-specialist-engine">7. Round trip to a specialist engine<a class="headerlink" href="#7-round-trip-to-a-specialist-engine" title="Permanent link">&para;</a></h2>
 <p>MVP: <strong>page-level only.</strong> <code>with page.edit_in("photocraft") as path:</code></p>
 <ol>
@@ -1650,22 +1808,51 @@ includes the stderr tail and the command line), <code>UnsupportedSchema</code>, 
      rasterised picture as an "editable" page.</li>
 <li>Yields the path for the caller (CLI, MCP session or GUI) to edit.</li>
 <li>On exit, if the hash changed, adds the file as a <code>derived</code> asset with provenance and points
-   <code>page.source</code> at it. Later exports use the edited asset, and the preview is dropped.</li>
+   <code>page.source</code> at it. Later exports use the edited asset, and the preview is dropped.
+   If the edited file no longer has the page, mcruft raises <code>EngineFailed</code>, leaves the page as it
+   was and keeps the edited file.</li>
 </ol>
+<h3 id="71-frames">7.1 Frames<a class="headerlink" href="#71-frames" title="Permanent link">&para;</a></h3>
+<p><code>page.load_frames()</code> asks DeckCraft (pptx, deckcraft) or DesignCraft (idml, designcraft) for the items
+on the page; opening a document never needs a CLI. Adapters convert to the conventions in §2:
+DesignCraft reports spread coordinates and counter-clockwise angles, DeckCraft unrotated boxes.
+Children of a DeckCraft group keep the group's own coordinates, because the CLI does not expose the
+group transform; children of a rotated DesignCraft group are listed as if it were not rotated.
+DesignCraft items belong to the page that contains their centre; pasteboard items
+belong to none. Kinds without a counterpart (tables) become <code>group</code> without children, or <code>vector</code>.</p>
+<p><code>frame.set_text(text)</code> runs inside the §7 edit transaction, so the source asset stays untouched and
+only this page uses the edited copy. mcruft reads the page back and raises <code>EngineFailed</code> if the
+engine ignored the edit, changed another frame, or renumbered frames. It raises <code>ValueError</code> if the
+frames in the file are no longer the loaded ones. DesignCraft text with tables, footnotes, endnotes,
+notes, anchored objects, index entries or cross-references is refused (<code>UnsupportedRoute</code>), because
+replacing it deletes them. Page numbers, variables and similar appear as single private-use
+characters (U+E000 is the page number); they stay only if the new text repeats them. DesignCraft drops
+the editorial notes of IDML files (Loss <code>unsupported</code>). Both engines give all new text the format of the old first run (Loss
+<code>effects</code>); text linked through several DesignCraft frames is replaced as a whole (Loss <code>layout</code>).
+Loaded frames are refreshed afterwards. Any other edit empties <code>page.frames</code>.</p>
 <p>Frame-level write-back into the original asset (placing edited content back with
 <code>insert.picture</code>, <code>file.place</code> or <code>page_add_image</code>) is designed but deferred.</p>
-<h2 id="8-time-based-media-batch-2">8. Time-based media (batch 2)<a class="headerlink" href="#8-time-based-media-batch-2" title="Permanent link">&para;</a></h2>
-<p>The MVP stores video and audio files as <code>Media</code> assets. Planned operations, using FilmCraft,
-EffectCraft and SoundCraft:</p>
+<h2 id="8-time-based-media">8. Time-based media<a class="headerlink" href="#8-time-based-media" title="Permanent link">&para;</a></h2>
+<p><code>Media</code> items reference video or audio assets and have no page of their own. FilmCraft reads and
+renders them; DeckCraft embeds them.</p>
 <ul>
-<li><code>media.keyframes_to_pages(times)</code>: still renders become image pages.</li>
-<li><code>doc.pages_to_keyframes()</code>: page renders become a video timeline.</li>
-<li>Media frames embedded on slides.</li>
+<li><code>doc.add_media(path)</code> probes the file (kind, duration) and attaches it.</li>
+<li><code>doc.keyframes_to_pages(media, times)</code> appends one image page per time in seconds, in the given
+  order. The stills are <code>derived</code> assets of the video. Times must lie inside the video, because
+  FilmCraft renders black past the end without failing.</li>
+<li><code>doc.pages_to_keyframes(path, seconds=5, pages=None, fps=30, dpi=150)</code> writes a silent H.264 <code>.mp4</code>
+  that shows each page for its duration. The first page sets the frame size, rounded up to even
+  pixels; pages with other proportions are fitted onto white (Loss <code>layout</code>).</li>
+<li><code>page.place_media(media, rect)</code> embeds media on a pptx or deckcraft slide through the §7
+  transaction, and fails if the slide does not gain a media frame.</li>
 </ul>
+<p>An EffectCraft project only references its footage: moving the footage turns later stills black.
+Engine warnings about stills are issued as Python warnings.</p>
+<p>Writing an editable FilmCraft project is not offered: it would reference temporary page images.</p>
 <h2 id="9-repository-and-distributions">9. Repository and distributions<a class="headerlink" href="#9-repository-and-distributions" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>pyproject.toml                  core package metadata (installable workspace root)
 packages/mcruft/                 core (model, package I/O, router, Report, lib engine, CLI + MCP runners)
-packages/mcruft_&lt;product&gt;/       ×5: engine declaration + command adapters (pure Python, entry point)
+packages/mcruft_&lt;product&gt;/       ×13: engine declaration + command adapters (pure Python, entry point)
 native/mcruft_pdfcraft_native/   maturin/PyO3 proof binding; NOT a uv workspace member
 tools/bundle_cli.py              builds the mcruft-&lt;product&gt;-bin wheels
 </code></pre></div>
@@ -1699,6 +1886,11 @@ tools/bundle_cli.py              builds the mcruft-&lt;product&gt;-bin wheels
   source-workspace exclusions for unpublished binary/native wheels.</p>
 </li>
 <li>
+<p><strong>Unreleased adapters.</strong> The FilmCraft, WordCraft, GridCraft, FigCraft, CADCraft, LightCraft,
+  EffectCraft and SoundCraft packages have no PyPI project yet. They install from the repository and
+  stay out of <code>build.sh</code> and the <code>engines</code> and <code>all</code> extras, which would otherwise not resolve.</p>
+</li>
+<li>
 <p><strong>Release tooling.</strong> Six pure-Python workspace packages share canonical <code>vMAJOR.MINOR.PATCH</code>
   tags and generated hatch-vcs version files. Clean-tree gates precede a changelog stamp and
   gitnextver commit/tag/push; the tag makes GitHub Actions build once and send the same
@@ -1709,17 +1901,15 @@ tools/bundle_cli.py              builds the mcruft-&lt;product&gt;-bin wheels
 <li>
 <p><strong>Publication recovery.</strong> <code>release.yml</code> can be dispatched again for an existing tag. It
   reuses the files of the existing GitHub release instead of rebuilding, and skips those
-  PyPI already has, so an interrupted upload resumes with identical bytes.</p>
+  PyPI already has, so an interrupted upload resumes with identical bytes. This covers releases that
+  hold only the six pure packages; v1.0.0 also carries binary wheels and is refused.</p>
 </li>
 </ul>
 <h2 id="10-out-of-scope-for-the-mvp">10. Out of scope for the MVP<a class="headerlink" href="#10-out-of-scope-for-the-mvp" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Batch-2 products.</li>
+<li>Bundled CLI wheels for the products in §5.3 and §8.</li>
 <li>Write routes through the libraries (pypdf-based authoring, psd-tools saving) are deferred.</li>
-<li>Text editing: the planned <code>frame.set_text(str)</code> routes to DeckCraft <code>text.set</code> and DesignCraft
-  <code>story.setText</code>.</li>
 <li>Frame-level write-back.</li>
-<li>Populated <code>frames</code>.</li>
 <li>A layout engine.</li>
 <li>Zipped packages.</li>
 <li>x86_64, Linux and Windows binary wheels.</li>
