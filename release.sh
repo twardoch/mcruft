@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # this_file: release.sh
-# Gate, version and build a GitHub release through gitnextver.
+# Gate, stamp the changelog and push a version tag through gitnextver.
+# The tag triggers .github/workflows/release.yml, the only builder: it creates the GitHub
+# release and publishes the same files to PyPI.
 set -euo pipefail
 cd "$(dirname "$0")"
 source lib/guard.sh
 case "${1:-}" in
   --help|-h) echo 'Usage: ./release.sh [patch|minor|major] [--dry-run] (commits, tags and pushes)'; exit 0 ;;
-  --dry-run) echo 'Would gate, stamp CHANGELOG, run gitnextver (commit/tag/push), build and create a GitHub release.'; exit 0 ;;
+  --dry-run) echo 'Would gate, stamp CHANGELOG, and run gitnextver (commit/tag/push); release.yml then builds and publishes.'; exit 0 ;;
 esac
 BUMP=${1:-patch}
 if [[ "${2:-}" == --dry-run && $# == 2 ]]; then
     [[ "$BUMP" =~ ^(patch|minor|major)$ ]] || { echo 'Expected patch, minor or major' >&2; exit 1; }
-    echo "Would release the next $BUMP version: gates, gitnextver commit/tag/push, build, GitHub release."
+    echo "Would release the next $BUMP version: gates, gitnextver commit/tag/push; release.yml then builds and publishes."
     exit 0
 fi
 if [[ $# -gt 1 || ! "$BUMP" =~ ^(patch|minor|major)$ ]]; then
@@ -53,6 +55,4 @@ fi
 require_clean
 HEAD_TAG=$(require_tagged_head)
 [[ "$HEAD_TAG" == "$TAG" ]]
-./build.sh
-require_clean
-github_release "$TAG"
+echo "Pushed $TAG; release.yml builds and publishes it. Follow it with: gh run watch"

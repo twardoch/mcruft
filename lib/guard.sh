@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # this_file: lib/guard.sh
-# Share clean-tree, version, quality and GitHub release checks.
+# Share clean-tree, version and quality checks, and changelog release notes.
 set -euo pipefail
 
 require_clean() {
@@ -25,23 +25,16 @@ require_tagged_head() {
 }
 
 run_gates() {
-    uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+    uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q --cov
 }
 
-github_release() {
-    local tag=$1 notes
-    notes=$(mktemp)
-    awk -v tag="$tag" '
+# Print the CHANGELOG section of a tag; empty when it has none.
+release_notes() {
+    awk -v tag="$1" '
         index($0, "## " tag " (") == 1 { found=1; next }
         found && /^## / { exit }
         found { print }
-    ' CHANGELOG.md > "$notes"
-    if gh release view "$tag" >/dev/null 2>&1; then
-        gh release upload "$tag" dist/* --clobber
-    else
-        gh release create "$tag" dist/* --title "$tag" --notes-file "$notes"
-    fi
-    rm -f "$notes"
+    ' CHANGELOG.md
 }
 
 verify_dist_version() {

@@ -72,6 +72,14 @@ jobs:
         with:
           name: dist
           path: dist/
+      - name: Extract release notes from the changelog
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: source lib/guard.sh && release_notes "$TAG" > "$RUNNER_TEMP/notes.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes.md
   github-release:
     needs: [tag, build]
     runs-on: ubuntu-latest
@@ -82,6 +90,9 @@ jobs:
         with:
           name: dist
           path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: notes
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.tag }}
@@ -89,7 +100,9 @@ jobs:
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" dist/* --verify-tag --generate-notes --title "$TAG" -R "$GITHUB_REPOSITORY"
+            notes=(--generate-notes)
+            if grep -q '[^[:space:]]' notes.md; then notes=(--notes-file notes.md); fi
+            gh release create "$TAG" dist/* --verify-tag "${notes[@]}" --title "$TAG" -R "$GITHUB_REPOSITORY"
           fi
   pypi:
     needs: github-release
