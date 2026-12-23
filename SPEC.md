@@ -192,6 +192,10 @@ The pass runs `vectorcraft-cli run --in in.pdf --cmd select.all --cmd type.creat
 re-imports the PDF, the Report always adds `Loss(kind="layout", detail="re-imported via VectorCraft: links, annotations and forms may be dropped")` and passes VectorCraft's warnings
 through, for example CMYK conversion of RGB images.
 
+VectorCraft refuses the command when a document has no text it can select, such as a scan or a blank
+page. Such a document has nothing to outline: the pass copies it unchanged when source and target
+formats match, exports it without outlining otherwise, and adds a warning in both cases.
+
 ### 5.2 Document export pipeline
 
 Adapters keep these guarantees whatever the installed CLI's defaults are:
@@ -257,8 +261,13 @@ Report: op, policy, engine, engine_version, outputs: list[Path], losses: list[Lo
 Loss: kind ("raster"|"fonts"|"layout"|"effects"|"media"|"unsupported"), detail, page: int | None
 ```
 
+`Loss.page` is the 0-based position in the exported selection, the same number PNG files carry. A step
+that works on several pages of one asset repeats its loss for each of them. It is `None` for losses
+of a step that processes the whole result, such as the outline pass, and for `convert`.
+
 Errors: `McruftError` → `UnsupportedRoute`, `EngineUnavailable`, `EngineFailed` (non-zero exit;
-includes the stderr tail and the command line), `UnsupportedSchema`, `PackageError`.
+includes the stderr tail and the command line; also a file that a format library cannot parse),
+`UnsupportedSchema`, `PackageError`. A missing file raises the usual `FileNotFoundError`.
 
 ## 7. Round trip to a specialist engine
 

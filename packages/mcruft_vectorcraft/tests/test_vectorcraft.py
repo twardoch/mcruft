@@ -1,4 +1,5 @@
 # this_file: packages/mcruft_vectorcraft/tests/test_vectorcraft.py
+import mcruft
 import pytest
 from mcruft import UnsupportedRoute
 from mcruft.engines.cli import run_cli
@@ -126,3 +127,19 @@ def test_document_export_keeps_native_document(tmp_path):
     dst = tmp_path / "out.pdf"
     mcruft.open(native).export(dst, policy="editable")
     assert any(name.endswith(".vectorcraft") for name in PdfReader(dst).attachments)
+
+
+@pytest.mark.parametrize("kind", ["blank", "scan"])
+def test_fidelity_export_when_pdf_has_no_text_then_succeeds(tmp_path, kind):
+    source = tmp_path / "source.pdf"
+    if kind == "scan":
+        Image.new("RGB", (50, 80), "red").save(source)
+    else:
+        with PdfWriter() as writer:
+            writer.add_blank_page(50, 80)
+            writer.write(source)
+    for target in ("out.pdf", "out.svg"):
+        report = mcruft.open(source).export(tmp_path / target, policy="fidelity")
+        assert "no text to outline" in report.warnings
+        assert len(mcruft.open(tmp_path / target).pages) == 1
+    assert mcruft.open(tmp_path / "out.pdf").pages[0].size == (50, 80)

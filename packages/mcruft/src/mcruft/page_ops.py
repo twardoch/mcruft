@@ -3,7 +3,7 @@
 
 import os
 from dataclasses import replace
-from itertools import groupby
+from itertools import count, groupby
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -12,7 +12,7 @@ from .engines import registry
 from .engines.base import Engine, normalize_format
 from .engines.cli import pixel_scale
 from .model import Document, Page
-from .report import EngineFailed, PackageError, Policy, Report, UnsupportedRoute
+from .report import EngineFailed, Loss, PackageError, Policy, Report, UnsupportedRoute
 
 # Sources that only have a fidelity route to PDF.
 RASTER = {"png", "jpg", "psd", "pcraft"}
@@ -47,6 +47,11 @@ def joined(op: str, policy: Policy | None, reports: list[Report], outputs: list[
         [loss for r in reports for loss in r.losses],
         [warning for r in reports for warning in r.warnings],
     )
+
+
+def on_pages(losses: list[Loss], positions: list[int]) -> list[Loss]:
+    """Repeat losses for each exported page they affect, numbered by position."""
+    return [replace(loss, page=position) for position in positions for loss in losses]
 
 
 def convert_pages(src: Path, dst: Path, policy: Policy, backend: Engine) -> Report:
@@ -105,10 +110,14 @@ def pdf_pages(
     """Assemble pages from any mix of assets into one PDF, outlining text on request."""
     reports: list[Report] = []
     parts: list[Path] = []
+    positions = count()
     with TemporaryDirectory(dir=dst.parent) as directory:
         for n, (_, group) in enumerate(groupby(pages, lambda p: p.source["asset"])):
             part = Path(directory) / f"group-{n}.pdf"
-            reports.extend(group_pdf(doc, list(group), part, policy))
+            members = list(group)
+            numbers = [next(positions) for _ in members]
+            for report in group_pdf(doc, members, part, policy):
+                reports.append(replace(report, losses=on_pages(report.losses, numbers)))
             parts.append(part)
         # Raster PDF routes flatten text already; VectorCraft cannot outline image-only pages.
         raster_only = all(
@@ -120,9 +129,11 @@ def pdf_pages(
             # Combining drops document-level data, such as an embedded native document.
             result = Path(directory) / "combined.pdf"
             reports.append(run("combine", parts[0], result, "editable", paths=parts))
-        elif (count := len(registry.inspect_file(result))) != len(pages):
+        elif (written := len(registry.inspect_file(result))) != len(pages):
             # Never replace the destination with output that no later step has read.
-            raise EngineFailed(f"{reports[-1].engine} wrote {count} pages instead of {len(pages)}")
+            raise EngineFailed(
+                f"{reports[-1].engine} wrote {written} pages instead of {len(pages)}"
+            )
         if outline:
             outlined = Path(directory) / "outlined.pdf"
             reports.append(run("outline_text", result, outlined, "fidelity"))
@@ -160,5 +171,5 @@ def png_pages(
                     dpi=dpi,
                 )
             os.replace(report.outputs[0], outputs[n])
-            reports.append(report)
+            reports.append(replace(report, losses=on_pages(report.losses, [n])))
     return reports, outputs

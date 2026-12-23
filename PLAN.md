@@ -22,21 +22,7 @@ The MVP is released; its history is in `CHANGELOG.md`. This file holds remaining
   network crates. Wheels never download anything at runtime.
 - `../vendors/` is reference only: no path imports or path dependencies.
 
-## 1. Report quality
-
-- Attribute losses to pages: fill `Loss.page` in `pdf_pages` and `png_pages`.
-  Check: a mixed export names the page behind each loss.
-- Wrap remaining raw library errors (pypdf, python-pptx, XML) in `EngineFailed`.
-  Check: corrupt PDF, PPTX and SVG inputs each raise a `McruftError`.
-- Handle the outline pass on a document without text or artwork.
-  Check: a blank PDF exports under `fidelity` with VectorCraft installed.
-
-## 2. Engine probing
-
-- Probe CLI versions concurrently in `engines()`; today each binary is started in turn.
-  Check: the total is close to the slowest single probe.
-
-## 3. After the MVP (SPEC §8 and §10)
+## 1. After the MVP (SPEC §8 and §10)
 
 - Populate `frames`, then `frame.set_text` through DeckCraft and DesignCraft.
 - Time-based media operations.

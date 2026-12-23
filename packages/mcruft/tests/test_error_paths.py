@@ -428,3 +428,27 @@ def test_bundle_main_when_lipo_present_then_thins_universal_binaries_only(
     with zipfile.ZipFile(wheel) as archive:
         assert "mcruft_pdfcraft_bin-1.2.3.dist-info/licenses/nested/LICENSE" in archive.namelist()
     assert ("-thin arm64" in log.read_text()) == universal
+
+
+@pytest.mark.parametrize("content", [b"", b"not a document", b"PK\x03\x04broken zip"])
+@pytest.mark.parametrize("suffix", ["pdf", "pptx", "svg", "png", "jpg"])
+def test_open_when_file_is_corrupt_then_engine_failed(tmp_path, suffix, content):
+    path = tmp_path / f"broken.{suffix}"
+    path.write_bytes(content)
+    with pytest.raises(EngineFailed, match=f"broken.{suffix}"):
+        mcruft.open(path)
+
+
+@pytest.mark.parametrize("suffix", ["pdf", "pptx", "svg", "png"])
+def test_open_when_file_is_missing_then_file_not_found(tmp_path, suffix):
+    with pytest.raises(FileNotFoundError):
+        mcruft.open(tmp_path / f"absent.{suffix}")
+
+
+@pytest.mark.parametrize("op", ["extract_pages", "combine"])
+def test_pdf_assembly_when_source_is_corrupt_then_engine_failed(tmp_path, op):
+    path = tmp_path / "broken.pdf"
+    path.write_bytes(b"%PDF-1.7\nnothing else")
+    opts = {"pages": [0]} if op == "extract_pages" else {"paths": [path]}
+    with pytest.raises(EngineFailed, match="broken.pdf"):
+        lib.run(op, path, tmp_path / "out.pdf", policy="editable", **opts)

@@ -2,13 +2,14 @@
 """mcruft engine for VectorCraft, driven through `vectorcraft-cli`."""
 
 import json
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
-from mcruft.report import Loss, Policy, Report
+from mcruft.report import EngineFailed, Loss, Policy, Report
 from pypdf import PdfReader, PdfWriter
 
 try:
@@ -30,6 +31,10 @@ CONVERSIONS: list[tuple[str, str, Policy]] = [
     ("vectorcraft", "svg", "editable"),
     ("vectorcraft", "png", "fidelity"),
 ]
+
+
+# Why the CLI refuses type.createOutlines: an empty document, or artwork without text.
+NO_TEXT = ("nothing selected", "Create Outlines: select text objects")
 
 
 class VectorcraftEngine(CliEngine):
@@ -80,24 +85,25 @@ class VectorcraftEngine(CliEngine):
         options = self.pdf_options(dst, policy)
         args: list[str | Path] = ["convert", src, dst]
         if op == "outline_text":
-            args = [
-                "run",
-                "--in",
-                src,
-                "--cmd",
-                "select.all",
-                "--cmd",
-                "type.createOutlines",
-                "--export",
-                dst,
-            ]
+            outline = ["--cmd", "select.all", "--cmd", "type.createOutlines"]
+            try:
+                self.call(["run", "--in", src, *outline, "--export", dst], report)
+            except EngineFailed as exc:
+                if not any(reason in str(exc) for reason in NO_TEXT):
+                    raise
+                report.warnings.append("no text to outline")
+                if src.suffix.lower() == dst.suffix.lower():
+                    shutil.copyfile(src, dst)
+                    return report
+                self.call(["run", "--in", src, "--export", dst], report)
             report.losses.append(
                 Loss(
                     "layout",
                     "re-imported via VectorCraft: links, annotations and forms may be dropped",
                 )
             )
-        elif op == "export_pages":
+            return report
+        if op == "export_pages":
             count = len(json.loads(self.call(["info", src]))["artboards"])
             pages = page_indexes(opts.get("pages"), count)
             if dst.suffix.lower() == ".png":

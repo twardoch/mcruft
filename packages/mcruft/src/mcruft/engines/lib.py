@@ -4,18 +4,50 @@
 import math
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
+from contextlib import contextmanager
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
+from zipfile import BadZipFile
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from pptx import Presentation
+from pptx.exc import PythonPptxError
 from pypdf import PdfReader, PdfWriter
+from pypdf.errors import DependencyError, PyPdfError
 
 from ..report import EngineFailed, Loss, Policy, Report, UnsupportedRoute
 from . import libs_pdfium, libs_psd, libs_resvg
 from .base import Capability, Engine
 from .cli import page_indexes, pixel_scale
+
+# What the format libraries raise for damaged input. Lookup, type and value errors are included
+# because the parsers hit them on files that are well-formed but incomplete.
+PARSE_ERRORS = (
+    PyPdfError,
+    DependencyError,
+    PythonPptxError,
+    ET.ParseError,
+    BadZipFile,
+    UnidentifiedImageError,
+    Image.DecompressionBombError,
+    AttributeError,
+    LookupError,
+    TypeError,
+    ValueError,
+)
+
+
+@contextmanager
+def parsing(op: str, path: Path) -> Iterator[None]:
+    """Turn a format library's own exceptions into EngineFailed, naming the file."""
+    try:
+        yield
+    except PARSE_ERRORS as exc:
+        if isinstance(exc, PythonPptxError) and not path.exists():
+            raise FileNotFoundError(path) from exc
+        raise EngineFailed(f"lib {op}: cannot read {path}: {exc}") from exc
 
 
 def svg_size(path: Path) -> tuple[float, float]:
@@ -85,6 +117,11 @@ class LibEngine(Engine):
 
     def inspect(self, path: Path) -> list[tuple[float, float]]:
         path = Path(path)
+        with parsing("inspect", path):
+            return self.page_sizes(path)
+
+    def page_sizes(self, path: Path) -> list[tuple[float, float]]:
+        """Read page sizes; `inspect` translates the libraries' errors."""
         match path.suffix.lower():
             case ".pdf":
                 sizes = []
@@ -126,16 +163,21 @@ class LibEngine(Engine):
         writer = PdfWriter()
         try:
             if op == "extract_pages":
-                reader = PdfReader(src)
+                with parsing(op, src):
+                    reader = PdfReader(src)
+                    count = len(reader.pages)
                 indexes = opts["pages"]
-                if any(i < 0 or i >= len(reader.pages) for i in indexes):
+                if any(i < 0 or i >= count for i in indexes):
                     raise IndexError("PDF page index out of range")
-                for index in indexes:
-                    writer.add_page(reader.pages[index])
+                with parsing(op, src):
+                    for index in indexes:
+                        writer.add_page(reader.pages[index])
             else:
                 for path in opts.get("paths", [src]):
-                    writer.append(path)
-            writer.write(dst)
+                    with parsing(op, path):
+                        writer.append(path)
+            with parsing(op, src):
+                writer.write(dst)
         except OSError as exc:
             raise EngineFailed(f"lib {op}: {exc}") from exc
         finally:

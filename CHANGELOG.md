@@ -6,6 +6,12 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Fix `fidelity` PDF and SVG export of documents without text, such as scans and blank pages.
+  It failed because VectorCraft refuses to outline them; they are now kept, with a warning.
+- Name the affected page in `Loss.page` for PDF and PNG exports.
+- Raise `EngineFailed`, naming the file, for damaged PDF, PPTX, SVG and image files instead of
+  leaking the format library's own exceptions.
+
 ## v1.0.4 (2026-12-23)
 
 - Keep the native document VectorCraft embeds when a whole file is exported on its own.

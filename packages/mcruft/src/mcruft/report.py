@@ -21,7 +21,7 @@ class EngineUnavailable(McruftError):
 
 
 class EngineFailed(McruftError):
-    """A backend failed; CLI errors include argv and stderr."""
+    """A backend failed or could not read a file; CLI errors include argv and stderr."""
 
 
 class UnsupportedSchema(McruftError):
@@ -34,7 +34,7 @@ class PackageError(McruftError):
 
 @dataclass
 class Loss:
-    """One known degradation; `page` is a 0-based index when it affects a single page."""
+    """One known degradation; `page` is the 0-based position of the affected exported page."""
 
     kind: Literal["raster", "fonts", "layout", "effects", "media", "unsupported"]
     detail: str

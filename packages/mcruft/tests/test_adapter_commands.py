@@ -5,6 +5,7 @@ The per-product suites run the real binaries and are skipped where those are mis
 """
 
 import json
+import shlex
 
 import pytest
 from mcruft import EngineFailed, EngineUnavailable, UnsupportedRoute
@@ -238,6 +239,35 @@ def test_vectorcraft_when_outlining_then_reports_layout_loss(fake_cli, tmp_path)
     )
     assert [loss.kind for loss in report.losses] == ["layout"]
     assert "type.createOutlines" in fake_cli.commands()[0]
+
+
+@pytest.mark.parametrize("target", ["b.pdf", "b.svg"])
+@pytest.mark.parametrize("reason", ["nothing selected", "Create Outlines: select text objects"])
+def test_vectorcraft_when_nothing_to_outline_then_keeps_document(
+    fake_cli, tmp_path, target, reason
+):
+    def refuse(args):
+        raise EngineFailed(f"{shlex.join(args)}\nstep 1 (type.createOutlines): {reason}")
+
+    fake_cli.replies["type.createOutlines"] = refuse
+    src, dst = tmp_path / "a.pdf", tmp_path / target
+    write_pdf(src, [50])
+    report = vectorcraft.run("outline_text", src, dst, policy="fidelity")
+    assert "no text to outline" in report.warnings
+    if target == "b.pdf":
+        assert dst.read_bytes() == src.read_bytes() and report.losses == []
+    else:
+        assert fake_cli.commands()[-1] == ["run", "--in", str(src), "--export", str(dst)]
+        assert [loss.kind for loss in report.losses] == ["layout"]
+
+
+def test_vectorcraft_when_outlining_fails_otherwise_then_error_propagates(fake_cli, tmp_path):
+    def crash(args):
+        raise EngineFailed("cannot open file")
+
+    fake_cli.replies["type.createOutlines"] = crash
+    with pytest.raises(EngineFailed, match="cannot open file"):
+        vectorcraft.run("outline_text", tmp_path / "a.pdf", tmp_path / "b.pdf", policy="fidelity")
 
 
 @pytest.mark.parametrize(
