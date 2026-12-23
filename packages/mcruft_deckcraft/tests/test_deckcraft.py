@@ -35,8 +35,8 @@ def test_declared_routes(tmp_path):
     inputs = {"pptx": src, "deckcraft": native, "png": png}
     exercised = set()
     for n, cap in enumerate(engine.capabilities()):
-        if cap.op in ("frames", "set_text"):
-            continue  # Covered by the frame tests below.
+        if cap.op in ("frames", "set_text", "place_media"):
+            continue  # Covered by the frame and media tests.
         dst = tmp_path / f"route-{n}.{cap.dst}"
         if cap.op == "inspect":
             assert engine.inspect(inputs[cap.src]) == [(144, 72)] * 2
@@ -90,7 +90,7 @@ def test_declared_routes(tmp_path):
     assert {
         (c.op, c.src, c.dst, c.policy)
         for c in engine.capabilities()
-        if c.op not in ("frames", "set_text")
+        if c.op not in ("frames", "set_text", "place_media")
     } <= exercised
     for ext, policy in (("pdf", "editable"), ("png", "fidelity")):
         report = engine.run("export_pages", src, tmp_path / f"all.{ext}", policy=policy)

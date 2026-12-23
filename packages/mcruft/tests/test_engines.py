@@ -12,6 +12,15 @@ from mcruft.engines import registry
 from mcruft.engines.base import Capability, Engine
 from mcruft.engines.cli import CliEngine, run_cli
 
+PRODUCTS = {
+    "vectorcraft",
+    "deckcraft",
+    "photocraft",
+    "pdfcraft",
+    "designcraft",
+    "filmcraft",
+}
+
 
 class FakeEngine(Engine):
     def __init__(self, name, kind, verified=True, available=True):
@@ -49,32 +58,28 @@ def test_route_when_multiple_engines_then_verified_kind_order_and_pinning(monkey
 
 def test_discover_when_workspace_installed_then_finds_all_engines():
     names = {ep.name for ep in importlib.metadata.entry_points(group="mcruft.engines")}
-    expected = {"lib", "vectorcraft", "deckcraft", "photocraft", "pdfcraft", "designcraft"}
+    expected = PRODUCTS | {"lib"}
     assert names == expected | {"pdfcraft_native"}
     assert {engine.name for engine in registry.discover()} == expected | {"pdfcraft-native"}
 
 
 def test_engines_when_product_binaries_missing_then_reports_availability(monkeypatch, tmp_path):
-    for product in ("vectorcraft", "deckcraft", "photocraft", "pdfcraft", "designcraft"):
+    for product in PRODUCTS:
         monkeypatch.setenv(f"MCRUFT_{product.upper()}_CLI", str(tmp_path / "missing"))
     info = {engine.name: engine for engine in mcruft.engines()}
     assert info["lib"].available
-    assert all(
-        not info[product].available
-        for product in ("vectorcraft", "deckcraft", "photocraft", "pdfcraft", "designcraft")
-    )
+    assert all(not info[product].available for product in PRODUCTS)
 
 
 def test_engines_when_product_version_fails_then_returns_all_entries(monkeypatch, tmp_path):
     binary = tmp_path / "broken-cli"
     binary.write_text("#!/bin/sh\nexit 1\n")
     binary.chmod(0o755)
-    products = {"vectorcraft", "deckcraft", "photocraft", "pdfcraft", "designcraft"}
-    for product in products:
+    for product in PRODUCTS:
         monkeypatch.setenv(f"MCRUFT_{product.upper()}_CLI", str(tmp_path / "missing"))
     monkeypatch.setenv("MCRUFT_VECTORCRAFT_CLI", str(binary))
     info = {engine.name: engine for engine in mcruft.engines()}
-    assert info.keys() == products | {"lib", "pdfcraft-native"}
+    assert info.keys() == PRODUCTS | {"lib", "pdfcraft-native"}
     assert not info["vectorcraft"].available
     assert info["vectorcraft"].version is None
     assert info["vectorcraft"].capabilities

@@ -6,6 +6,9 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Add video and audio: `doc.add_media()`, `doc.keyframes_to_pages()`, `doc.pages_to_keyframes()` and
+  `page.place_media()`, through DeckCraft and the new `mcruft-filmcraft` package. That package is not
+  on PyPI yet; install it from the repository.
 - Add `page.load_frames()` and `frame.set_text()` for PPTX, DeckCraft, IDML and DesignCraft pages.
 - Fix hidden PDF layers becoming visible when pages are extracted or combined, which every PDF
   export did. Layer visibility and locks are now kept.

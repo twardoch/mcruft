@@ -65,6 +65,7 @@ class DeckcraftEngine(CliEngine):
                 ("export_pages", src, "png", "fidelity"),
                 ("frames", src, src, "editable"),
                 ("set_text", src, src, "editable"),
+                ("place_media", src, src, "editable"),
             ]
         routes += [
             ("build_deck", "png", "pptx", "fidelity"),
@@ -115,6 +116,10 @@ class DeckcraftEngine(CliEngine):
             args = ["run", "--in", src, "--cmd", "slide.go=" + json.dumps({"index": opts["page"]})]
             args += ["--cmd", "text.set=" + json.dumps(target), "--save", dst]
             report.losses.append(Loss("effects", "new text takes the format of the old first run"))
+        elif op == "place_media":
+            media = {"path": str(Path(opts["media"]).absolute()), "rect": list(opts["rect"])}
+            args = ["run", "--in", src, "--cmd", "slide.go=" + json.dumps({"index": opts["page"]})]
+            args += ["--cmd", f"insert.{opts['kind']}=" + json.dumps(media), "--save", dst]
         elif op == "export_pages":
             info = json.loads(self.call(["info", src]))
             pages = page_indexes(opts.get("pages"), len(info["slides"]))

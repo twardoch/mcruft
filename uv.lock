@@ -12,6 +12,7 @@ members = [
     "mcruft",
     "mcruft-deckcraft",
     "mcruft-designcraft",
+    "mcruft-filmcraft",
     "mcruft-pdfcraft",
     "mcruft-photocraft",
     "mcruft-vectorcraft",
@@ -864,6 +865,17 @@ requires-dist = [
     { name = "pypdf" },
 ]
 provides-extras = ["all", "bundled"]
+
+[[package]]
+name = "mcruft-filmcraft"
+source = { editable = "packages/mcruft_filmcraft" }
+dependencies = [
+    { name = "mcruft" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcruft", editable = "." }]
+provides-extras = ["all"]
 
 [[package]]
 name = "mcruft-pdfcraft"

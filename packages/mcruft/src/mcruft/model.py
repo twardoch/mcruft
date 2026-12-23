@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import mimetypes
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -99,6 +100,12 @@ class Page:
 
         return load_frames(self)
 
+    def place_media(self, media: Media, rect: tuple[float, float, float, float]) -> Report:
+        """Embed a video or audio item on this slide at (x, y, w, h) in points."""
+        from .media import place_media
+
+        return place_media(self, media, rect)
+
     def edit_in(self, engine: str) -> AbstractContextManager[Path]:
         """Yield a working file to edit; a changed file becomes this page's new source."""
         from .editing import edit_in
@@ -156,6 +163,32 @@ class Document:
         self.pages.extend(pages)
         self.__post_init__()
         return pages
+
+    def add_media(self, path: Path | str) -> Media:
+        """Attach a video or audio file; it gets no page of its own."""
+        from .media import add_media
+
+        return add_media(self, path)
+
+    def keyframes_to_pages(self, media: Media, times: Sequence[float]) -> list[Page]:
+        """Append stills of a video, taken at `times` in seconds, as image pages."""
+        from .media import keyframes_to_pages
+
+        return keyframes_to_pages(self, media, times)
+
+    def pages_to_keyframes(
+        self,
+        path: Path | str,
+        *,
+        seconds: float | Sequence[float] = 5,
+        pages: list[int] | None = None,
+        fps: int = 30,
+        dpi: int = 150,
+    ) -> Report:
+        """Write a silent video of the selected pages; `seconds` applies to all or to each."""
+        from .media import pages_to_keyframes
+
+        return pages_to_keyframes(self, path, seconds=seconds, pages=pages, fps=fps, dpi=dpi)
 
     def remove_pages(self, indexes: list[int]) -> None:
         """Drop pages by 0-based index; their assets stay in the document."""

@@ -49,6 +49,7 @@ nav:
   - Guides:
       - Convert and export: guide/export.md
       - Edit a page: guide/editing.md
+      - Video and audio: guide/media.md
       - MCP sessions: guide/mcp.md
       - Troubleshooting: guide/troubleshooting.md
   - Explanation:

@@ -40,7 +40,7 @@ Document
   meta: title, created, modified
   assets: {asset_id: Asset}
   pages: [Page]
-  media: [Media]                # stored and referenced only in the MVP (§8)
+  media: [Media]                # see §8
 
 Asset                           # one file inside the package (or an external path before saving)
   id, path, media_type, sha256
@@ -118,7 +118,9 @@ An engine wraps one backend and declares capabilities:
 ```text
 Capability(op, src, dst, policy, verified_with: "<engine> <version>" | None, note)
 backend kinds: cli | mcp | native | lib
-ops: convert, export_pages, outline_text, build_deck, extract_pages, combine, set_text   (+ Engine.inspect(path), Engine.frames(path, index))
+ops: convert, export_pages, outline_text, build_deck, extract_pages, combine, set_text,
+     place_media, export_stills, build_video
+     (+ Engine.inspect(path), Engine.frames(path, index), Engine.probe(path))
 ```
 
 - `convert` turns a whole file into another format.
@@ -261,6 +263,11 @@ mcruft.convert_fidelity(src, dst) -> Report   # == convert(policy="fidelity")
 page.render(path, dpi=150) -> Report          # always fidelity
 page.load_frames() -> list[Frame]             # pptx, deckcraft, idml, designcraft
 frame.set_text(text) -> Report                # text frames; edits a derived copy
+page.place_media(media, rect) -> Report       # pptx, deckcraft
+
+doc.add_media(path) -> Media                  # §8
+doc.keyframes_to_pages(media, times) -> list[Page]
+doc.pages_to_keyframes(path, seconds=5, pages=None, fps=30, dpi=150) -> Report
 
 mcruft.engines() -> list[EngineInfo]          # name, kind, available, version, capabilities
 
@@ -312,14 +319,22 @@ Loaded frames are refreshed afterwards. Any other edit empties `page.frames`.
 Frame-level write-back into the original asset (placing edited content back with
 `insert.picture`, `file.place` or `page_add_image`) is designed but deferred.
 
-## 8. Time-based media (batch 2)
+## 8. Time-based media
 
-The MVP stores video and audio files as `Media` assets. Planned operations, using FilmCraft,
-EffectCraft and SoundCraft:
+`Media` items reference video or audio assets and have no page of their own. FilmCraft reads and
+renders them; DeckCraft embeds them.
 
-- `media.keyframes_to_pages(times)`: still renders become image pages.
-- `doc.pages_to_keyframes()`: page renders become a video timeline.
-- Media frames embedded on slides.
+- `doc.add_media(path)` probes the file (kind, duration) and attaches it.
+- `doc.keyframes_to_pages(media, times)` appends one image page per time in seconds, in the given
+  order. The stills are `derived` assets of the video. Times must lie inside the video, because
+  FilmCraft renders black past the end without failing.
+- `doc.pages_to_keyframes(path, seconds=5, pages=None, fps=30, dpi=150)` writes a silent H.264 `.mp4`
+  that shows each page for its duration. The first page sets the frame size, rounded up to even
+  pixels; pages with other proportions are fitted onto white (Loss `layout`).
+- `page.place_media(media, rect)` embeds media on a pptx or deckcraft slide through the §7
+  transaction, and fails if the slide does not gain a media frame.
+
+Writing an editable FilmCraft project is not offered: it would reference temporary page images.
 
 ## 9. Repository and distributions
 

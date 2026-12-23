@@ -61,6 +61,10 @@ class Engine:
         """Return each page's (width, height) in points."""
         raise UnsupportedRoute(f"{self.name}: cannot inspect {path.suffix}")
 
+    def probe(self, path: Path) -> tuple[Literal["video", "audio"], float]:
+        """Return the kind and duration in seconds of a media file."""
+        raise UnsupportedRoute(f"{self.name}: cannot probe {path.suffix}")
+
     def frames(self, path: Path, index: int) -> list[Frame]:
         """List the frames of one 0-based page."""
         raise UnsupportedRoute(f"{self.name}: cannot list frames of {path.suffix}")
