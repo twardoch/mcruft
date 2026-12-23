@@ -143,6 +143,10 @@ def pdf_pages(
             outlined = Path(directory) / "outlined.pdf"
             reports.append(run("outline_text", result, outlined, "fidelity"))
             result = outlined
+        if result is not parts[0] and (written := len(registry.inspect_file(result))) != len(pages):
+            raise EngineFailed(
+                f"{reports[-1].engine} wrote {written} pages instead of {len(pages)}"
+            )
         os.replace(result, dst)
     return reports
 

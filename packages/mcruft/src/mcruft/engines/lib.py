@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from zipfile import BadZipFile
 
 from PIL import Image, UnidentifiedImageError
@@ -16,6 +16,7 @@ from pptx import Presentation
 from pptx.exc import PythonPptxError
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import DependencyError, PyPdfError
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject
 
 from ..report import EngineFailed, Loss, Policy, Report, UnsupportedRoute
 from . import libs_pdfium, libs_psd, libs_resvg
@@ -48,6 +49,45 @@ def parsing(op: str, path: Path) -> Iterator[None]:
         if isinstance(exc, PythonPptxError) and not path.exists():
             raise FileNotFoundError(path) from exc
         raise EngineFailed(f"lib {op}: cannot read {path}: {exc}") from exc
+
+
+def keep_layers(reader: PdfReader, writer: PdfWriter) -> None:
+    """Carry over layer visibility, which pypdf drops: hidden layers would become visible.
+
+    Call it after adding the reader's pages, so that cloning finds the layers they refer to.
+    """
+    if "/OCProperties" not in reader.root_object:
+        return
+    added = cast(DictionaryObject, reader.root_object["/OCProperties"]).clone(writer)
+    if "/OCProperties" not in writer.root_object:
+        writer.root_object[NameObject("/OCProperties")] = added
+        return
+    merged = cast(DictionaryObject, writer.root_object["/OCProperties"])
+    config = cast(DictionaryObject, added.get("/D", DictionaryObject()))
+    target = cast(DictionaryObject, merged.setdefault(NameObject("/D"), DictionaryObject()))
+    layers = list(added.get("/OCGs", []))
+    # List every layer explicitly, because the first file's base state applies to all of them.
+    if config.get("/BaseState") == "/OFF":
+        hidden = [layer for layer in layers if layer not in config.get("/ON", [])]
+    else:
+        hidden = [layer for layer in layers if layer in config.get("/OFF", [])]
+    visible = [layer for layer in layers if layer not in hidden]
+    for owner, key, values in (
+        (merged, "/OCGs", layers),
+        (target, "/OFF", hidden),
+        (target, "/ON", visible),
+        (target, "/Order", list(config.get("/Order", []))),
+        (target, "/Locked", list(config.get("/Locked", []))),
+    ):
+        owner[NameObject(key)] = ArrayObject([*owner.get(key, []), *values])
+
+
+def has_text(path: Path) -> bool:
+    """Tell whether a PDF or SVG still holds live text rather than outlines."""
+    with parsing("inspect", path):
+        if path.suffix.lower() == ".svg":
+            return any(node.tag.rpartition("}")[2] == "text" for node in ET.parse(path).iter())
+        return any(page.extract_text().strip() for page in PdfReader(path).pages)
 
 
 def attachments(path: Path) -> list[str]:
@@ -178,10 +218,13 @@ class LibEngine(Engine):
                 with parsing(op, src):
                     for index in indexes:
                         writer.add_page(reader.pages[index])
+                    keep_layers(reader, writer)
             else:
                 for path in opts.get("paths", [src]):
                     with parsing(op, path):
-                        writer.append(path)
+                        reader = PdfReader(path)
+                        writer.append(reader)
+                        keep_layers(reader, writer)
             with parsing(op, src):
                 writer.write(dst)
         except OSError as exc:

@@ -6,8 +6,11 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Fix hidden PDF layers becoming visible when pages are extracted or combined, which every PDF
+  export did. Layer visibility and locks are now kept.
 - Fix `fidelity` PDF and SVG export of documents without text, such as scans and blank pages.
   It failed because VectorCraft refuses to outline them; they are now kept, with a warning.
+- Report text that could not be outlined, such as text on locked layers, as a `fonts` loss.
 - Name the affected page in `Loss.page` for PDF and PNG exports.
 - Raise `EngineFailed`, naming the file, for damaged PDF, PPTX, SVG and image files instead of
   leaking the format library's own exceptions.

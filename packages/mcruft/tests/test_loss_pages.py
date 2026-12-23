@@ -87,3 +87,24 @@ def test_pdf_export_when_a_part_is_short_then_keeps_destination(isolated, tmp_pa
     with pytest.raises(mcruft.EngineFailed, match="fake wrote 1 pages instead of 2"):
         doc.export(dst, policy=policy, pages=pages)
     assert dst.read_text() == "previous export"
+
+
+def test_pdf_export_when_outline_pass_drops_a_page_then_keeps_destination(isolated, tmp_path):
+    doc = document(tmp_path)
+    engine = registry.route("outline_text", "pdf", "pdf", "fidelity")[0]
+    original = engine.run
+
+    def drop_page(op, src, dst, **opts):
+        report = original(op, src, dst, **opts)
+        if op == "outline_text":
+            with PdfWriter() as writer:
+                writer.add_blank_page(100, 200)
+                writer.write(dst)
+        return report
+
+    engine.run = drop_page
+    dst = tmp_path / "out.pdf"
+    dst.write_text("previous export")
+    with pytest.raises(mcruft.EngineFailed, match="fake wrote 1 pages instead of 2"):
+        doc.export(dst, policy="fidelity", pages=[2, 3])
+    assert dst.read_text() == "previous export"

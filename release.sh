@@ -47,8 +47,8 @@ PY
 if ! TAG=$(uvx gitnextver --bump "$BUMP"); then
     if git rev-parse --verify --quiet "refs/tags/$NEXT" >/dev/null; then
         # Already committed and tagged: running this script again would skip a version.
-        echo "$NEXT is tagged locally but not confirmed on origin. Do not rerun release.sh; retry the push:" >&2
-        echo "  git push --atomic origin HEAD:refs/heads/$(git branch --show-current) refs/tags/$NEXT" >&2
+        echo "$NEXT is tagged locally but not confirmed on origin. Do not rerun release.sh; retry with:" >&2
+        push_retry "$NEXT" >&2
     else
         git checkout -- CHANGELOG.md
     fi

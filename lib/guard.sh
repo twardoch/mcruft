@@ -65,3 +65,12 @@ for filename in files:
 print(f"Verified {len(files)} distributions at {expected}")
 PY
 }
+
+# Print the commands that finish a release whose push failed, even if origin moved on meanwhile.
+push_retry() {
+    local branch
+    branch=$(git branch --show-current)
+    echo "git pull --rebase origin $branch"
+    echo "git tag --force --annotate $1 --message $1"
+    echo "git push --atomic origin HEAD:refs/heads/$branch refs/tags/$1"
+}

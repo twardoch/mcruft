@@ -9,7 +9,7 @@ from typing import Any
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
-from mcruft.engines.lib import attachments
+from mcruft.engines.lib import attachments, has_text
 from mcruft.report import EngineFailed, Loss, Policy, Report
 from pypdf import PdfReader, PdfWriter
 
@@ -34,8 +34,15 @@ CONVERSIONS: list[tuple[str, str, Policy]] = [
 ]
 
 
-# Why the CLI refuses type.createOutlines: an empty document, or artwork without text.
+# Why the CLI refuses type.createOutlines: it can select nothing, or no text. Text on hidden or
+# locked layers cannot be selected either, so the result is checked for live text.
 NO_TEXT = ("nothing selected", "Create Outlines: select text objects")
+
+
+def report_live_text(path: Path, report: Report) -> None:
+    """Record a loss when an outline pass left text that still depends on fonts."""
+    if has_text(path):
+        report.losses.append(Loss("fonts", "text on hidden or locked layers was not outlined"))
 
 
 class VectorcraftEngine(CliEngine):
@@ -92,11 +99,13 @@ class VectorcraftEngine(CliEngine):
             except EngineFailed as exc:
                 if not any(reason in str(exc) for reason in NO_TEXT):
                     raise
-                report.warnings.append("no text to outline")
+                report.warnings.append("no selectable text to outline")
                 if src.suffix.lower() == dst.suffix.lower():
                     shutil.copyfile(src, dst)
+                    report_live_text(dst, report)
                     return report
                 self.call(["run", "--in", src, "--export", dst], report)
+            report_live_text(dst, report)
             if dst.suffix.lower() == ".pdf" and attachments(dst):
                 report.warnings.append("the outlined PDF embeds an editable VectorCraft copy")
             report.losses.append(

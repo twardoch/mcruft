@@ -192,9 +192,10 @@ The pass runs `vectorcraft-cli run --in in.pdf --cmd select.all --cmd type.creat
 re-imports the PDF, the Report always adds `Loss(kind="layout", detail="re-imported via VectorCraft: links, annotations and forms may be dropped")` and passes VectorCraft's warnings
 through, for example CMYK conversion of RGB images.
 
-VectorCraft refuses the command when a document has no text it can select, such as a scan or a blank
-page. Such a document has nothing to outline: the pass copies it unchanged when source and target
-formats match, exports it without outlining otherwise, and adds a warning in both cases.
+VectorCraft refuses the command when it can select no text, as in a scan or a blank page. The pass then copies the
+document when source and target formats match, exports it without outlining otherwise, and adds a
+warning in both cases. VectorCraft cannot select text on hidden or locked layers, so every result is
+checked for live text, which is reported as Loss `fonts`.
 
 ### 5.2 Document export pipeline
 
@@ -206,6 +207,7 @@ Adapters keep these guarantees whatever the installed CLI's defaults are:
   default get `--preserve-editing`; a partial selection cannot carry it and yields a warning. Combining
   several source files or outlining text drops it, reported as Loss `unsupported`; repeating pages
   drops it with a warning. An outlined PDF embeds VectorCraft's outlined copy, also with a warning.
+- Extracted and combined pages keep the visibility and locks of PDF layers.
 - Every part must have as many pages as requested; otherwise the export fails and leaves an existing
   target untouched.
 

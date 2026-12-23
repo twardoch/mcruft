@@ -6,6 +6,13 @@ from mcruft.engines.cli import run_cli
 from mcruft_vectorcraft import engine
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (
+    ArrayObject,
+    DictionaryObject,
+    NameObject,
+    StreamObject,
+    TextStringObject,
+)
 
 pytestmark = pytest.mark.skipif(not engine.available(), reason="vectorcraft-cli not installed")
 
@@ -108,6 +115,7 @@ def test_json_warnings_and_cli_failure(tmp_path, monkeypatch):
     )
     binary.chmod(0o755)
     monkeypatch.setenv("MCRUFT_VECTORCRAFT_CLI", str(binary))
+    (tmp_path / "out.svg").write_text("<svg/>")
     report = engine.run(
         "outline_text", tmp_path / "in.svg", tmp_path / "out.svg", policy="fidelity"
     )
@@ -140,6 +148,44 @@ def test_fidelity_export_when_pdf_has_no_text_then_succeeds(tmp_path, kind):
             writer.write(source)
     for target in ("out.pdf", "out.svg"):
         report = mcruft.open(source).export(tmp_path / target, policy="fidelity")
-        assert "no text to outline" in report.warnings
+        assert "no selectable text to outline" in report.warnings
         assert len(mcruft.open(tmp_path / target).pages) == 1
     assert mcruft.open(tmp_path / "out.pdf").pages[0].size == (50, 80)
+
+
+def test_outline_when_text_is_locked_then_reports_fonts_loss(tmp_path):
+    source, dst = tmp_path / "locked.pdf", tmp_path / "out.pdf"
+    font = {"/Type": "/Font", "/Subtype": "/Type1", "/BaseFont": "/Helvetica"}
+    with PdfWriter() as writer:
+        page = writer.add_blank_page(200, 100)
+        layer = writer._add_object(
+            DictionaryObject(
+                {
+                    NameObject("/Type"): NameObject("/OCG"),
+                    NameObject("/Name"): TextStringObject("L"),
+                }
+            )
+        )
+        page[NameObject("/Resources")] = DictionaryObject(
+            {
+                NameObject("/Font"): DictionaryObject(
+                    {
+                        NameObject("/F1"): DictionaryObject(
+                            {NameObject(k): NameObject(v) for k, v in font.items()}
+                        )
+                    }
+                ),
+                NameObject("/Properties"): DictionaryObject({NameObject("/L"): layer}),
+            }
+        )
+        content = StreamObject()
+        content.set_data(b"/OC /L BDC BT /F1 20 Tf 10 50 Td (Hi) Tj ET EMC")
+        page[NameObject("/Contents")] = writer._add_object(content)
+        locked = DictionaryObject({NameObject("/Locked"): ArrayObject([layer])})
+        writer.root_object[NameObject("/OCProperties")] = DictionaryObject(
+            {NameObject("/OCGs"): ArrayObject([layer]), NameObject("/D"): locked}
+        )
+        writer.write(source)
+    report = engine.run("outline_text", source, dst, policy="fidelity")
+    assert "fonts" in [loss.kind for loss in report.losses]
+    assert PdfReader(dst).pages[0].extract_text() == "Hi"

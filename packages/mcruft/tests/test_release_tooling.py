@@ -121,3 +121,46 @@ def test_release_notes_when_tag_has_section_then_prints_only_it(tmp_path):
 
     assert notes("v1.2.3") == "- New"
     assert notes("v9.9.9") == ""
+
+
+def test_push_retry_when_origin_moved_on_then_printed_commands_finish_release(tmp_path):
+    def git(*args, cwd="work"):
+        identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+        return subprocess.run(
+            ["git", *identity, *args],
+            cwd=tmp_path / cwd,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    (tmp_path / "origin").mkdir()
+    git("init", "--bare", "--initial-branch=main", cwd="origin")
+    git("clone", "origin", "work", cwd=".")
+    git("checkout", "-B", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    git("commit", "--allow-empty", "-m", "base")
+    git("push", "origin", "main")
+    git("clone", "origin", "bot", cwd=".")
+    git("commit", "--allow-empty", "-m", "docs [skip ci]", cwd="bot")
+    git("push", "origin", "main", cwd="bot")
+    (tmp_path / "work/CHANGELOG.md").write_text("stamped")
+    git("add", ".")
+    git("commit", "-m", "v1.2.3")
+    git("tag", "-a", "v1.2.3", "-m", "v1.2.3")
+    # Running the printed commands is the check: a plain push would be rejected here.
+    subprocess.run(
+        ["bash", "-c", 'set -e; source "$1"; eval "$(push_retry v1.2.3)"', "bash", str(GUARD)],
+        cwd=tmp_path / "work",
+        check=True,
+        capture_output=True,
+    )
+    assert git("rev-parse", "v1.2.3^{commit}", cwd="origin") == git(
+        "rev-parse", "main", cwd="origin"
+    )
+    assert git("log", "--format=%s", "main", cwd="origin").splitlines() == [
+        "v1.2.3",
+        "docs [skip ci]",
+        "base",
+    ]
