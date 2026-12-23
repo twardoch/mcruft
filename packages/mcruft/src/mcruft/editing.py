@@ -15,7 +15,7 @@ from .model import Asset, Document, Page, identifier
 from .ops import convert, export, owner
 from .package import digest, member
 from .page_ops import joined, run
-from .report import Report, UnsupportedRoute
+from .report import EngineFailed, Report, UnsupportedRoute
 
 # The format each engine edits when a page must be converted, and the formats it opens directly.
 EDITORS = {
@@ -138,11 +138,19 @@ def edit_in(page: Page, engine: str) -> Iterator[Path]:
                 page.source["asset"],
                 {"engine": engine, "op": "edit_in"},
             )
+            previous = page.source, page.preview, page.frames
             doc.assets[asset.id] = asset
             page.source = {"asset": asset.id, "index": index}
             page.preview = None
             page.frames = []
-            page.size = inspect_file(path)[index]
+            sizes = inspect_file(path)
+            if index >= len(sizes):
+                page.source, page.preview, page.frames = previous
+                del doc.assets[asset.id]
+                raise EngineFailed(
+                    f"The edited file has {len(sizes)} pages, so page {index} is gone; see {path}"
+                )
+            page.size = sizes[index]
     finally:
         if not retained:
             path.unlink(missing_ok=True)

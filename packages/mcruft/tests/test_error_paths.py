@@ -480,3 +480,25 @@ def test_inspect_when_reading_fails_then_only_parse_errors_are_translated(
     monkeypatch.setattr(lib, "page_sizes", fail)
     with pytest.raises(expected):
         lib.inspect(tmp_path / "a.png")
+
+
+def test_edit_in_when_page_disappears_then_document_keeps_its_page(pdf):
+    page = mcruft.open(pdf).pages[1]
+    source, size = dict(page.source), page.size
+    with (
+        pytest.raises(EngineFailed, match="has 1 pages, so page 1 is gone"),
+        page.edit_in("pdfcraft") as path,
+        PdfWriter() as writer,
+    ):
+        writer.add_blank_page(10, 10)
+        writer.write(path)
+    assert (page.source, page.size) == (source, size) and len(page._document.assets) == 1
+    assert path.is_file(), "the edited file must survive for recovery"
+
+
+def test_run_cli_when_reason_is_on_stdout_then_error_shows_it(tmp_path):
+    tool = tmp_path / "tool"
+    tool.write_text("#!/bin/sh\necho 'unsupported media'\nexit 1\n")
+    tool.chmod(0o755)
+    with pytest.raises(EngineFailed, match="unsupported media"):
+        cli.run_cli([tool])

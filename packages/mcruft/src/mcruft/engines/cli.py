@@ -24,7 +24,8 @@ def run_cli(argv: Sequence[str | Path], timeout: float = 600) -> subprocess.Comp
     try:
         return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=True)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
-        tail = getattr(exc, "stderr", "") or str(exc)
+        # Some CLIs explain failures on stdout.
+        tail = getattr(exc, "stderr", "") or getattr(exc, "stdout", "") or str(exc)
         if isinstance(tail, bytes):
             tail = tail.decode(errors="replace")
         raise EngineFailed(f"{shlex.join(args)}\n{tail[-4000:]}") from exc
@@ -135,7 +136,7 @@ class CliEngine(Engine):
             raise EngineUnavailable(f"Missing {self.PRODUCT}-cli")
         result = run_cli([binary, *args])
         if report is not None:
-            for line in result.stdout.splitlines():
+            for line in result.stdout.split("\n"):  # JSON may hold other line separators
                 try:
                     report.warnings.extend(json_warnings(json.loads(line)))
                 except json.JSONDecodeError:

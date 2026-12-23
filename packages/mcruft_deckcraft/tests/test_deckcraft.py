@@ -157,3 +157,16 @@ def test_set_text_when_frame_edited_then_only_that_text_changes(tmp_path, suffix
     doc.export(tmp_path / "out.pdf", policy="editable")
     pages = [page.extract_text().split() for page in PdfReader(tmp_path / "out.pdf").pages]
     assert sorted(pages[0]) == ["Same", "Same"] and sorted(pages[1]) == ["New", "Turned", "text"]
+
+
+def test_set_text_when_cleared_then_frame_is_empty(tmp_path):
+    source = tmp_path / "in.pptx"
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    slide.shapes.add_textbox(Pt(5), Pt(5), Pt(90), Pt(30)).text = "Words"
+    deck.save(source)
+    page = mcruft.open(source).pages[0]
+    (frame,) = page.load_frames()
+    for text in ("", "\n", "Back\u2028again"):
+        frame.set_text(text)
+    assert "Back" in page.load_frames()[0].text

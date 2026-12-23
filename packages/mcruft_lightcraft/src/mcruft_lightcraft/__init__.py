@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from mcruft.engines.document import DocumentEngine
-from mcruft.report import EngineFailed, Report
+from mcruft.report import EngineFailed, Loss, Report
 from PIL import Image
 
 try:
@@ -19,6 +19,17 @@ except ImportError:
 
 # PNG and JPEG stay with the core library and PhotoCraft, which need no photo development.
 SOURCES = ("dng", "tif", "tiff", "webp", "avif")
+
+
+def image_count(path: Path) -> int:
+    """Count the images in a multi-page TIFF or animation; raw files hold one photo."""
+    if path.suffix.lower() == ".dng":
+        return 1  # Its other images are thumbnails.
+    try:
+        with Image.open(path) as image:
+            return getattr(image, "n_frames", 1)
+    except OSError:
+        return 1  # LightCraft reads variants that Pillow does not.
 
 
 class LightcraftEngine(DocumentEngine):
@@ -35,8 +46,8 @@ class LightcraftEngine(DocumentEngine):
             return super().inspect(path)
         # A failed import still answers, but without a result.
         output = self.call(["run", "--import", path.absolute(), "photo.inspect"])
-        for line in output.splitlines():
-            photo = json.loads(line).get("result") or {}
+        for line in output.split("\n"):
+            photo = json.loads(line or "{}").get("result") or {}
             if "width" in photo:
                 return [(float(photo["width"]), float(photo["height"]))]
         raise EngineFailed(f"{self.name}: cannot read {path}")
@@ -46,6 +57,10 @@ class LightcraftEngine(DocumentEngine):
         with TemporaryDirectory(dir=dst.parent) as directory:
             developed = Path(directory) / "photo.jpg"
             self.call(["render", src, "-o", developed, "--quality", "95"], report)
+            if (count := image_count(src)) > 1:
+                report.losses.append(
+                    Loss("unsupported", f"only the first of {count} images is used")
+                )
             with Image.open(developed) as image:
                 image.convert("RGB").save(dst, resolution=72, quality=95)
 

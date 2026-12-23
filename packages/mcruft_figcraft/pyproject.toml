@@ -6,7 +6,7 @@ description = "Figma-style design frames as pages for mcruft"
 readme = "README.md"
 dynamic = ["version"]
 requires-python = ">=3.12"
-dependencies = ["mcruft"]
+dependencies = ["mcruft>1.0.4"]
 
 [project.urls]
 Documentation = "https://code.twardoch.com/mcruft/"

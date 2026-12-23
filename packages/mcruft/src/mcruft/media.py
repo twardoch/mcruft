@@ -4,6 +4,7 @@
 import mimetypes
 import os
 import tempfile
+import warnings
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -55,9 +56,18 @@ def keyframes_to_pages(doc: Document, media: Media, times: Sequence[float]) -> l
         folder = Path(tempfile.mkdtemp(prefix="mcruft-stills-"))
     folder.mkdir(parents=True, exist_ok=True)
     stills = folder / f"{identifier()}.png"
-    report = engine.run("export_stills", source, stills, policy="fidelity", times=list(times))
-    if len(report.outputs) != len(times):
-        raise EngineFailed(f"{engine.name} wrote {len(report.outputs)} stills of {len(times)}")
+    try:
+        report = engine.run("export_stills", source, stills, policy="fidelity", times=list(times))
+        if len(report.outputs) != len(times):
+            raise EngineFailed(f"{engine.name} wrote {len(report.outputs)} stills of {len(times)}")
+    except Exception:
+        for path in folder.glob(f"{stills.stem}*"):
+            path.unlink()
+        if doc.path is None:
+            folder.rmdir()
+        raise
+    for warning in report.warnings:
+        warnings.warn(warning, UserWarning, stacklevel=3)
     via = {
         "engine": report.engine,
         "engine_version": report.engine_version,
@@ -113,7 +123,9 @@ def pages_to_keyframes(
             size=size,
         )
         padded = [n for n, changed in enumerate(resized) if changed]
-        report.losses += on_pages([Loss("layout", "page scaled to the first page's size")], padded)
+        report.losses += on_pages(
+            [Loss("layout", "page fitted onto the first page's shape")], padded
+        )
         os.replace(video, dst)
     return joined("pages_to_keyframes", "fidelity", [*reports, report], [dst])
 
@@ -121,9 +133,9 @@ def pages_to_keyframes(
 def fit(path: Path, size: tuple[int, int]) -> bool:
     """Scale an image onto a white canvas of `size`; return whether its proportions differ."""
     with Image.open(path) as image:
-        # Rounding can add one pixel, which is not a change worth reporting.
-        differs = any(abs(a - b) > 1 for a, b in zip(image.size, size, strict=True))
         contained = ImageOps.contain(image.convert("RGBA"), size, Image.Resampling.LANCZOS)
+    # Rounding can leave one pixel of padding, which is not a change worth reporting.
+    differs = any(b - a > 1 for a, b in zip(contained.size, size, strict=True))
     canvas = Image.new("RGBA", size, "white")
     corner = ((size[0] - contained.width) // 2, (size[1] - contained.height) // 2)
     canvas.alpha_composite(contained, corner)

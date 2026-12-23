@@ -132,3 +132,36 @@ def test_set_text_when_frame_edited_then_only_that_text_changes(tmp_path, suffix
         )
     with pytest.raises(IndexError):
         engine.frames(source, 3)
+
+
+@pytest.mark.parametrize("suffix", ["idml", "designcraft"])
+def test_frames_when_text_has_soft_return_then_reads_and_edits_it(tmp_path, suffix):
+    source = tmp_path / f"in.{suffix}"
+    save = "file.exportIdml" if suffix == "idml" else "file.save"
+    frame = {"spread": 0, "rect": [20, 20, 220, 80], "content": "text", "text": "one\u2028two"}
+    commands = [("frame.create", frame), (save, {"path": str(source)})]
+    args = [arg for name, value in commands for arg in ("--cmd", f"{name}={json.dumps(value)}")]
+    run_cli([engine.binary(), "run", *args])
+    page = mcruft.open(source).pages[0]
+    (loaded,) = page.load_frames()
+    assert loaded.text == "one\u2028two"
+    loaded.set_text("three\u2028four")
+    assert page.load_frames()[0].text == "three\u2028four"
+
+
+def test_set_text_when_story_has_table_then_refused_and_document_unchanged(tmp_path):
+    source = tmp_path / "in.designcraft"
+    frame = {"spread": 0, "rect": [20, 20, 320, 200], "content": "text", "text": "Hello"}
+    commands = [
+        ("frame.create", frame),
+        ("text.select", {"story": 9, "anchor": 5, "focus": 5}),
+        ("table.insert", {"rows": 2, "cols": 2}),
+        ("file.save", {"path": str(source)}),
+    ]
+    args = [arg for name, value in commands for arg in ("--cmd", f"{name}={json.dumps(value)}")]
+    run_cli([engine.binary(), "run", *args])
+    doc = mcruft.open(source)
+    (loaded,) = doc.pages[0].load_frames()
+    with pytest.raises(UnsupportedRoute, match="table"):
+        loaded.set_text("x")
+    assert len(doc.assets) == 1

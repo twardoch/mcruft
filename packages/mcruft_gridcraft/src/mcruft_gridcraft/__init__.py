@@ -3,9 +3,10 @@
 
 import json
 from pathlib import Path
+from zipfile import is_zipfile
 
 from mcruft.engines.document import DocumentEngine
-from mcruft.report import Loss, Report
+from mcruft.report import EngineFailed, Loss, Report
 
 try:
     from .__version__ import __version__ as __version__
@@ -24,6 +25,9 @@ class GridcraftEngine(DocumentEngine):
     CONVERSIONS = (("xlsx", "csv"),)
 
     def export_pdf(self, src: Path, dst: Path, report: Report) -> None:
+        # GridCraft opens damaged workbooks as empty ones.
+        if not is_zipfile(src):
+            raise EngineFailed(f"{self.name}: {src} is not an XLSX workbook")
         # `convert` prints only the active sheet.
         target = json.dumps({"path": str(dst.absolute()), "sheets": "all"})
         self.call(["run", "--in", src, "--cmd", f"file.exportPdf={target}"], report)

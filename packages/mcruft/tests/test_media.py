@@ -2,6 +2,7 @@
 """Check media operations without any product CLI."""
 
 import json
+import tempfile
 from pathlib import Path
 
 import mcruft
@@ -21,6 +22,7 @@ class MediaEngine(Fake):
 
     name = "deckcraft"  # `edit_in` accepts only known products
     lazy = False
+    warned = ()
 
     def __init__(self):
         super().__init__(
@@ -54,7 +56,7 @@ class MediaEngine(Fake):
             dst.write_text("video")
         else:
             dst.write_text(src.read_text() + "+" * (not self.lazy))
-        return mcruft.Report(op, policy, self.name, "1", outputs)
+        return mcruft.Report(op, policy, self.name, "1", outputs, warnings=self.warned)
 
 
 @pytest.fixture
@@ -214,3 +216,32 @@ def test_filmcraft_probe_when_answered_then_maps_kind(tmp_path, monkeypatch, inf
     else:
         with pytest.raises(expected):
             filmcraft.probe(tmp_path / "a.mp4")
+
+
+@pytest.mark.parametrize("saved", [False, True])
+def test_keyframes_when_engine_fails_then_leaves_no_files(engine, tmp_path, monkeypatch, saved):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temp"))
+    (tmp_path / "temp").mkdir()
+    doc = mcruft.new()
+    if saved:
+        doc.save(tmp_path / "doc.mcruft")
+    media, engine.lazy = doc.add_media(video(tmp_path)), True
+    with pytest.raises(EngineFailed):
+        doc.keyframes_to_pages(media, [0, 1])
+    folder = tmp_path / ("doc.mcruft/derived" if saved else "temp")
+    assert list(folder.iterdir()) == []
+
+
+def test_keyframes_when_engine_warns_then_warning_is_issued(engine, tmp_path):
+    doc = mcruft.new()
+    media, engine.warned = doc.add_media(video(tmp_path)), ["footage is offline"]
+    with pytest.warns(UserWarning, match="footage is offline"):
+        doc.keyframes_to_pages(media, [0])
+
+
+def test_pages_to_keyframes_when_shape_matches_then_scaling_is_no_loss(engine, tmp_path):
+    doc = mcruft.new()
+    for name, size in (("a", (301, 201)), ("b", (602, 402))):
+        Image.new("RGB", size).save(tmp_path / f"{name}.png")
+        doc.add_file(tmp_path / f"{name}.png")
+    assert doc.pages_to_keyframes(tmp_path / "out.mp4", dpi=72).losses == []

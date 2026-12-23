@@ -7,7 +7,7 @@ import mcruft
 import pytest
 from mcruft import EngineFailed, Frame, UnsupportedRoute
 from mcruft.engines import registry
-from mcruft.frames import rotated_bounds
+from mcruft.frames import check_edit, rotated_bounds, same_text
 from mcruft_deckcraft import engine as deckcraft
 from mcruft_designcraft import engine as designcraft
 
@@ -218,3 +218,67 @@ def test_deckcraft_when_frames_listed_and_set_then_selects_the_slide(calls, tmp_
         "--save",
         str(dst),
     ]
+
+
+def test_set_text_when_cleared_or_changed_outside_then_handled(page):
+    group, _ = page.load_frames()
+    group.children[0].set_text("")
+    assert group.children[0].text == ""
+    page._document.assets[page.source["asset"]].path.write_text("only one line")
+    with pytest.raises(ValueError, match="changed since"):
+        group.children[0].set_text("x")
+
+
+def frames(*items):
+    return [Frame(id, "text", (0, 0, 1, 1), text=text) for id, text in items]
+
+
+@pytest.mark.parametrize(
+    "after, message",
+    [
+        ([("1", "new"), ("2", "b")], None),
+        ([("1", "new\r\n"), ("2", "b")], "did not change"),
+        ([("1", "new"), ("2", "new")], "also change the text of frame 2"),
+        ([("2", "new"), ("3", "b")], "renumber"),
+        ([("1", "new")], "renumber"),
+    ],
+)
+def test_check_edit_when_page_read_back_then_only_target_may_change(after, message):
+    before = frames(("1", "a"), ("2", "b"))
+    if message is None:
+        check_edit(before, frames(*after), "1", "new")
+        return
+    with pytest.raises(EngineFailed, match=message):
+        check_edit(before, frames(*after), "1", "new")
+
+
+def test_check_edit_when_frames_are_linked_then_all_may_change():
+    check_edit(frames(("1", "a"), ("2", "a")), frames(("1", "n"), ("2", "n")), "1", "n")
+
+
+@pytest.mark.parametrize("a, b, same", [(None, "", True), ("\n", None, True), (" ", "", False)])
+def test_same_text_when_empty_then_newlines_do_not_count(a, b, same):
+    assert same_text(a, b) is same
+
+
+def test_designcraft_when_text_holds_soft_return_then_json_stays_whole(
+    calls, tmp_path, monkeypatch
+):
+    story = json.dumps({"text": "one\u2028two\x85"}, ensure_ascii=False)
+    monkeypatch.setitem(REPLIES, 'story.get={"story": 7}', story)
+    (group,) = designcraft.frames(tmp_path / "a.idml", 1)
+    assert group.children[0].text == "one\u2028two\x85"
+
+
+def test_designcraft_set_text_when_text_embeds_objects_then_refused(calls, tmp_path, monkeypatch):
+    monkeypatch.setitem(REPLIES, 'story.get={"story": 7}', json.dumps({"text": "a\ue00a"}))
+    with pytest.raises(UnsupportedRoute, match="anchored object"):
+        designcraft.run(
+            "set_text",
+            tmp_path / "a.idml",
+            tmp_path / "b.idml",
+            policy="editable",
+            page=1,
+            frame="2",
+            text="x",
+        )

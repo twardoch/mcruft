@@ -10,7 +10,7 @@ from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
 from mcruft.engines.lib import keep_layers
 from mcruft.model import Frame
-from mcruft.report import EngineFailed, Loss, Policy, Report
+from mcruft.report import EngineFailed, Loss, Policy, Report, UnsupportedRoute
 from pypdf import PdfReader, PdfWriter
 
 try:
@@ -30,6 +30,10 @@ KINDS: dict[str, Literal["text", "image", "group"]] = {
     "<image>": "image",
     "<group>": "group",
 }
+
+
+# DesignCraft marks tables, footnotes and anchored objects in text with characters from here.
+EMBEDDED = range(0xE000, 0xE020)
 
 
 def flatten(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -95,7 +99,8 @@ class DesigncraftEngine(CliEngine):
             if item.get("story") is not None:
                 commands += ["--cmd", "story.get=" + json.dumps({"story": item["story"]})]
         output = self.call(["run", "--in", path, *commands]) if commands else ""
-        answers = iter([json.loads(line) for line in output.splitlines()])
+        answers = iter([json.loads(line) for line in output.split("\n") if line.strip()])
+        # str.splitlines would also split at the soft returns inside the JSON strings.
 
         def read_item(item: dict[str, Any]) -> Frame:
             x0, y0, x1, y1 = item["bounds"]
@@ -119,6 +124,13 @@ class DesigncraftEngine(CliEngine):
         story = next((item.get("story") for item in items if str(item["id"]) == frame), None)
         if story is None:
             raise EngineFailed(f"{self.name}: no text frame {frame} in {src}")
+        query = "story.get=" + json.dumps({"story": story})
+        current = json.loads(self.call(["run", "--in", src, "--cmd", query]))["text"]
+        if any(ord(character) in EMBEDDED for character in current):
+            raise UnsupportedRoute(
+                f"{self.name}: frame {frame} holds a table, footnote or anchored object, "
+                "which replacing the text would delete"
+            )
         report.losses.append(Loss("effects", "new text takes the format of the old first run"))
         if sum(item.get("story") == story for item in items) > 1:
             report.losses.append(Loss("layout", "the text of all linked frames was replaced"))

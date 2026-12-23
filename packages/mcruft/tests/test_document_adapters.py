@@ -2,6 +2,7 @@
 """Check the WordCraft to SoundCraft adapters without any product CLI."""
 
 import json
+import zipfile
 from pathlib import Path
 
 import mcruft
@@ -26,6 +27,11 @@ def write_pdf(path, *widths):
         for width in widths:
             writer.add_blank_page(width, 50)
         writer.write(path)
+
+
+def write_zip(path):
+    with zipfile.ZipFile(path, "w"):
+        pass
 
 
 def answer(args):
@@ -80,6 +86,7 @@ PAGED = [(wordcraft, "docx"), (gridcraft, "xlsx"), (figcraft, "fig"), (cadcraft,
 @pytest.mark.parametrize("engine, suffix", PAGED)
 def test_pages_when_selected_then_order_and_repeats_are_kept(calls, tmp_path, engine, suffix):
     source, dst = tmp_path / f"in.{suffix}", tmp_path / "out.pdf"
+    write_zip(source)
     assert engine.inspect(source) == [(100, 50), (200, 50)]
     engine.run("export_pages", source, dst, policy="editable", pages=[1, 0, 1])
     assert [float(p.mediabox.width) for p in PdfReader(dst).pages] == [200, 100, 200]
@@ -87,13 +94,14 @@ def test_pages_when_selected_then_order_and_repeats_are_kept(calls, tmp_path, en
     assert len(PdfReader(dst).pages) == 2
     with pytest.raises(IndexError):
         engine.run("export_pages", source, dst, policy="editable", pages=[2])
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["out.pdf"]
+    assert sorted(path.name for path in tmp_path.iterdir()) == [source.name, "out.pdf"]
 
 
 @pytest.mark.parametrize("engine, suffix", [*PAGED, (lightcraft, "webp")])
 def test_png_when_rendered_then_uses_dpi_and_reports_raster(calls, tmp_path, engine, suffix):
     pytest.importorskip("pypdfium2")
     source = tmp_path / f"in.{suffix}"
+    write_zip(source)
     report = engine.run(
         "export_pages", source, tmp_path / "p.png", policy="fidelity", pages=[0], dpi=144
     )
@@ -111,7 +119,8 @@ def test_png_route_when_pdfium_is_missing_then_not_declared(monkeypatch):
 @pytest.mark.parametrize(
     "engine, src, dst, losses",
     [
-        (wordcraft, "docx", "md", []),
+        (wordcraft, "docx", "md", ["layout"]),
+        (wordcraft, "docx", "odt", []),
         (gridcraft, "xlsx", "csv", ["unsupported"]),
         (figcraft, "penpot", "fig", []),
         (cadcraft, "dxf", "dwg", []),
@@ -173,3 +182,19 @@ def test_soundcraft_when_used_then_probes_and_converts(calls, tmp_path):
     assert soundcraft.probe(source) == ("audio", 2.5)
     soundcraft.run("convert", source, target, policy="fidelity")
     assert calls[-1] == ["convert", str(source), str(target)]
+
+
+def test_gridcraft_when_workbook_is_junk_then_engine_failed(calls, tmp_path):
+    source = tmp_path / "in.xlsx"
+    source.write_text("nope")
+    with pytest.raises(EngineFailed, match="not an XLSX"):
+        gridcraft.inspect(source)
+
+
+@pytest.mark.parametrize("suffix, losses", [("tif", ["unsupported"]), ("dng", [])])
+def test_lightcraft_when_file_has_more_images_then_reports_it(calls, tmp_path, suffix, losses):
+    source = tmp_path / f"in.{suffix}"
+    image = Image.new("RGB", (10, 10))
+    image.save(source, format="TIFF", save_all=True, append_images=[image])
+    report = lightcraft.run("convert", source, tmp_path / "out.pdf", policy="fidelity")
+    assert [loss.kind for loss in report.losses] == losses

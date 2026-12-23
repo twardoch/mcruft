@@ -251,7 +251,7 @@ own page selection sorts or drops pages, and plain `convert` covers only part of
 | Sources               | One page is                                      | Policy and losses                                          | Other targets                 |
 | --------------------- | ------------------------------------------------ | ---------------------------------------------------------- | ----------------------------- |
 | docx, odt, rtf        | a laid-out page                                  | `editable`                                                 | each other, html, md, txt     |
-| xlsx                  | a printed page, over all sheets                  | `editable`                                                 | csv: active sheet, with a Loss |
+| xlsx                  | a printed page of the visible sheets                 | `editable`                                                 | csv: active sheet, with a Loss |
 | figcraft, fig, penpot | a top-level frame                                | `editable`                                                 | each other                    |
 | dxf, dwg              | the model space (page 0), then each layout       | `editable`; Loss `fonts`, as stroke fonts become lines     | each other                    |
 | dng, tiff, webp, avif | the developed photo, 1 px = 1 pt                 | `fidelity` for both policies, like other images            | none                          |
@@ -260,7 +260,7 @@ own page selection sorts or drops pages, and plain `convert` covers only part of
 adapters declares pdf, png, jpg, svg or pptx sources, so existing routes do not change.
 
 EffectCraft treats the active composition of an `.ecproj` as a video (§8) and renders it to mp4.
-SoundCraft reads audio durations and converts to 24-bit wav, aiff or flac. Audio and video routes are
+Multi-page TIFFs contribute their first image, with a Loss. SoundCraft reads audio durations and converts to 24-bit wav, aiff or flac. Audio and video routes are
 `fidelity` only.
 
 ## 6. Python API (MVP)
@@ -330,12 +330,14 @@ MVP: **page-level only.** `with page.edit_in("photocraft") as path:`
 on the page; opening a document never needs a CLI. Adapters convert to the conventions in §2:
 DesignCraft reports spread coordinates and counter-clockwise angles, DeckCraft unrotated boxes.
 Children of a DeckCraft group keep the group's own coordinates, because the CLI does not expose the
-group transform. DesignCraft items belong to the page that contains their centre; pasteboard items
+group transform; children of a rotated DesignCraft group are listed as if it were not rotated.
+DesignCraft items belong to the page that contains their centre; pasteboard items
 belong to none. Kinds without a counterpart (tables) become `group` without children, or `vector`.
 
 `frame.set_text(text)` runs inside the §7 edit transaction, so the source asset stays untouched and
-only this page uses the edited copy. mcruft reads the text back and raises `EngineFailed` if the
-engine ignored the edit. Both engines give all new text the format of the old first run (Loss
+only this page uses the edited copy. mcruft reads the page back and raises `EngineFailed` if the
+engine ignored the edit, changed another frame, or renumbered frames. DesignCraft text with tables,
+footnotes or anchored objects is refused (`UnsupportedRoute`), because replacing it deletes them. Both engines give all new text the format of the old first run (Loss
 `effects`); text linked through several DesignCraft frames is replaced as a whole (Loss `layout`).
 Loaded frames are refreshed afterwards. Any other edit empties `page.frames`.
 
@@ -356,6 +358,9 @@ renders them; DeckCraft embeds them.
   pixels; pages with other proportions are fitted onto white (Loss `layout`).
 - `page.place_media(media, rect)` embeds media on a pptx or deckcraft slide through the §7
   transaction, and fails if the slide does not gain a media frame.
+
+An EffectCraft project only references its footage: moving the footage turns later stills black.
+Engine warnings about stills are issued as Python warnings.
 
 Writing an editable FilmCraft project is not offered: it would reference temporary page images.
 

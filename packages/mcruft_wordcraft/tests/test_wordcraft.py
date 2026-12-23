@@ -42,5 +42,6 @@ def test_export_when_pages_selected_then_order_repeats_and_text_survive(docx, tm
 @pytest.mark.parametrize("suffix", ["html", "md", "txt"])
 def test_convert_when_text_format_then_keeps_words(docx, tmp_path, suffix):
     dst = tmp_path / f"out.{suffix}"
-    mcruft.convert_editable(docx, dst)
+    report = mcruft.convert_editable(docx, dst)
+    assert [loss.kind for loss in report.losses] == ([] if suffix == "html" else ["layout"])
     assert "Alpha" in dst.read_text() and "Bravo" in dst.read_text()

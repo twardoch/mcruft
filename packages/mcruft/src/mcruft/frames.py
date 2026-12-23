@@ -33,6 +33,30 @@ def plain(text: str | None) -> str | None:
     return text and text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def same_text(a: str | None, b: str | None) -> bool:
+    """Compare texts; engines may omit empty text or drop empty paragraphs."""
+    a, b = plain(a) or "", plain(b) or ""
+    return a == b or not (a.strip("\n") or b.strip("\n"))
+
+
+def check_edit(before: list[Frame], after: list[Frame], target: str, text: str) -> None:
+    """Accept an edit only if it changed the target and nothing else.
+
+    Saving can renumber frames; an id would then silently point at another frame.
+    """
+    old, new = list(walk(before)), list(walk(after))
+    if [frame.id for frame in old] != [frame.id for frame in new]:
+        raise EngineFailed("Saving the edit would add, drop or renumber frames on the page")
+    previous = next(frame.text for frame in old if frame.id == target)
+    for was, now in zip(old, new, strict=True):
+        if was.id == target and not same_text(now.text, text):
+            raise EngineFailed(f"The engine did not change the text of frame {target}")
+        # Linked frames show the same story, so they change together.
+        linked = same_text(was.text, previous) and same_text(now.text, text)
+        if was.id != target and not linked and not same_text(was.text, now.text):
+            raise EngineFailed(f"The edit would also change the text of frame {was.id}")
+
+
 def load_frames(page: Page) -> list[Frame]:
     """Read the page's frames from its source asset into `page.frames`, with `\\n` line ends."""
     path = owner(page).assets[page.source["asset"]].path
@@ -54,22 +78,23 @@ def set_text(frame: Frame, text: str) -> Report:
     engine, _ = registry.route("set_text", fmt, fmt, "editable")
     loaded = page.frames
     with edit_in(page, engine.name) as path:
+        before = engine.frames(path, index)
+        if [item.id for item in walk(before)] != [item.id for item in walk(loaded)]:
+            raise ValueError("The file changed since page.load_frames(); call it again")
         staged = path.with_name(f"{path.stem}-text{path.suffix}")
         try:
             report = engine.run(
                 "set_text", path, staged, policy="editable", page=index, frame=frame.id, text=text
             )
-            # Some CLIs succeed without changing anything, so read the text back.
-            current = {item.id: item for item in walk(engine.frames(staged, index))}
-            if frame.id not in current or plain(current[frame.id].text) != plain(text):
-                raise EngineFailed(f"{engine.name} did not change the text of frame {frame.id}")
+            # Some CLIs succeed without changing anything, so read the page back.
+            after = engine.frames(staged, index)
+            check_edit(before, after, frame.id, text)
             os.replace(staged, path)
         finally:
             staged.unlink(missing_ok=True)
     # Text can resize its box or run through other frames: refresh the objects callers hold.
     page.frames = loaded
-    for item in walk(loaded):
-        fresh = current[item.id]
+    for item, fresh in zip(walk(loaded), walk(after), strict=True):
         item.bbox, item.rotation, item.text = fresh.bbox, fresh.rotation, plain(fresh.text)
     report.outputs = [owner(page).assets[page.source["asset"]].path]
     return report

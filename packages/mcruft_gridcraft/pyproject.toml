@@ -6,7 +6,7 @@ description = "Spreadsheets as printed pages and CSV for mcruft"
 readme = "README.md"
 dynamic = ["version"]
 requires-python = ">=3.12"
-dependencies = ["mcruft"]
+dependencies = ["mcruft>1.0.4"]
 
 [project.urls]
 Documentation = "https://code.twardoch.com/mcruft/"

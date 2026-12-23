@@ -51,7 +51,8 @@ class Frame:
     """An item placed on a page.
 
     `bbox` is the axis-aligned (x, y, w, h) in points from the page's top left; `rotation` is
-    clockwise. Children of a DeckCraft group use the group's own coordinates.
+    clockwise. Children of groups can deviate: DeckCraft gives them in the group's own
+    coordinates, and DesignCraft leaves out the group's rotation.
     """
 
     id: str

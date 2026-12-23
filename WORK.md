@@ -10,8 +10,8 @@ Done:
 
 - Every item of the previous `TODO.md`: page numbers on losses, translated library errors, outlining of
   documents without text, concurrent engine probing, frames with `set_text`, media, batch-2 adapters.
-- Two independent reviews of the released code and of the first fixes; all their findings are fixed.
-  The most serious one exposed hidden PDF layers in every PDF export.
+- Three independent reviews (the released code, the first fixes, the new features); all their
+  findings are fixed. The most serious one exposed hidden PDF layers in every PDF export.
 
 Results: all gates pass with 100% line and branch coverage, with and without the product CLIs. DeckCraft,
 DesignCraft and VectorCraft adapters also pass against the older CLIs in the published bundles.
