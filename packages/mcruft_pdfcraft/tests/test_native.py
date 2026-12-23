@@ -69,8 +69,11 @@ def test_native_signatures_and_routing_preference(monkeypatch, tmp_path):
         combined = tmp_path / f"combined-{policy}.pdf"
         engine.run("combine", source, combined, policy=policy, paths=[source, output])
         assert len(PdfReader(combined).pages) == 5
-    report = mcruft.open(source).export(tmp_path / "document.pdf", policy="editable", pages=[1, 0])
-    assert report.engine == "pdfcraft-native+pdfcraft-native", "Core must not pin PDF work to lib"
+    document = mcruft.open(source)
+    document.add_file(source)
+    report = document.export(tmp_path / "document.pdf", policy="editable", pages=[1, 2])
+    # One extraction per source, then a combination.
+    assert report.engine == "+".join(["pdfcraft-native"] * 3), "Core must not pin PDF work to lib"
     assert any(call[0] == "page_count" for call in calls)
     assert all(isinstance(call[-1], str) for call in calls if call[0] in ("extract", "combine"))
 

@@ -28,9 +28,11 @@ def destination(path: Path | str, doc: Document | None = None) -> Path:
     return dst
 
 
-def run(op: str, src: Path, dst: Path, policy: Policy, **opts: Any) -> Report:
-    """Run one operation on the best available engine."""
-    backend, _ = registry.route(op, src.suffix[1:], dst.suffix[1:], policy)
+def run(
+    op: str, src: Path, dst: Path, policy: Policy, *, engine: str | None = None, **opts: Any
+) -> Report:
+    """Run one operation on the named engine, or on the best available one."""
+    backend, _ = registry.route(op, src.suffix[1:], dst.suffix[1:], policy, engine)
     return backend.run(op, src.absolute(), dst.absolute(), policy=policy, **opts)
 
 
@@ -108,13 +110,17 @@ def pdf_pages(
             part = Path(directory) / f"group-{n}.pdf"
             reports.extend(group_pdf(doc, list(group), part, policy))
             parts.append(part)
-        result = Path(directory) / "combined.pdf"
-        reports.append(run("combine", parts[0], result, "editable", paths=parts))
         # Raster PDF routes flatten text already; VectorCraft cannot outline image-only pages.
         raster_only = all(
             normalize_format(doc.assets[p.source["asset"]].path.suffix[1:]) in RASTER for p in pages
         )
-        if fonts == "outline" and not raster_only:
+        outline = fonts == "outline" and not raster_only
+        result = parts[0]
+        if len(parts) > 1 or outline:
+            # Combining drops document-level data, such as an embedded native document.
+            result = Path(directory) / "combined.pdf"
+            reports.append(run("combine", parts[0], result, "editable", paths=parts))
+        if outline:
             outlined = Path(directory) / "outlined.pdf"
             reports.append(run("outline_text", result, outlined, "fidelity"))
             result = outlined

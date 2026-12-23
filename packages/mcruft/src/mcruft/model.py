@@ -196,12 +196,14 @@ def merge(docs: list[Document]) -> Document:
         mapping = {key: identifier() for key in copy.assets}
         for key, asset in copy.assets.items():
             asset.id = mapping[key]
-            asset.derived_from = mapping.get(asset.derived_from or "")
+            asset.derived_from = (
+                mapping.get(asset.derived_from) if asset.derived_from is not None else None
+            )
             result.assets[asset.id] = asset
         for page in copy.pages:
             page.id = identifier()
             page.source["asset"] = mapping[page.source["asset"]]
-            page.preview = mapping.get(page.preview or "")
+            page.preview = mapping.get(page.preview) if page.preview is not None else None
         for media in copy.media:
             media.id, media.asset = identifier(), mapping[media.asset]
         result.pages.extend(copy.pages)

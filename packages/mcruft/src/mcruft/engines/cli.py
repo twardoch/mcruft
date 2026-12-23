@@ -11,13 +11,11 @@ import shutil
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+from ..mcp import McpSession
 from ..report import EngineFailed, EngineUnavailable, Policy, Report, UnsupportedRoute
 from .base import Engine
-
-if TYPE_CHECKING:
-    from ..mcp import McpSession
 
 
 def run_cli(argv: Sequence[str | Path], timeout: float = 600) -> subprocess.CompletedProcess[str]:
@@ -151,10 +149,8 @@ class CliEngine(Engine):
 
     async def session(
         self, read_root: Path, write_root: Path, extra_args: list[str] | None = None
-    ) -> "McpSession":
+    ) -> McpSession:
         """Open an MCP session confined to the given read and write folders."""
-        from ..mcp import McpSession
-
         binary = self.binary()
         if binary is None:
             raise EngineUnavailable(f"Missing {self.PRODUCT}-cli")

@@ -87,7 +87,8 @@ for engine in mcruft.engines():
 
 CLI lookup: `$MCRUFT_<PRODUCT>_CLI`, then bundled wheel, then `PATH`.
 The router prefers verified capabilities, then native, library, CLI and MCP backends.
-`engine.session()` exposes the product's MCP API with `mcruft[mcp]` installed.
+With `mcruft[mcp]` installed, an adapter's own engine object opens the product's MCP API:
+`from mcruft_deckcraft import engine`, then `await engine.session(read_root, write_root)`.
 
 ## Scope
 

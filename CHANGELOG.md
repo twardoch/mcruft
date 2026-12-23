@@ -6,6 +6,12 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Keep the native document VectorCraft embeds when a whole file is exported on its own.
+  `export` reported it as embedded but dropped it while combining pages.
+- Resume an interrupted release with the files already on GitHub instead of rebuilding them.
+- Refuse to package a CLI that is not built for the wheel's architecture.
+- Fix the README example for MCP sessions.
+
 ## v1.0.3 (2026-12-23)
 
 - Fix DesignCraft PDF export losing repeated pages (`pages=[2, 0, 2]`) with current CLIs.

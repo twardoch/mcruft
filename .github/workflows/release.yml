@@ -62,8 +62,17 @@ jobs:
       - run: uv sync --locked --all-packages --all-extras
       - name: Quality gates
         run: source lib/guard.sh && run_gates
-      - name: Build the six workspace distributions
-        run: ./build.sh
+      - name: Build the six workspace distributions, or reuse those already released
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          # PyPI never replaces a file, so a retry must upload the bytes GitHub already has.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release download "$TAG" -D dist
+          else
+            ./build.sh
+          fi
       - name: Check every built version matches the tag
         env:
           TAG: ${{ needs.tag.outputs.tag }}
@@ -75,7 +84,11 @@ jobs:
       - name: Extract release notes from the changelog
         env:
           TAG: ${{ needs.tag.outputs.tag }}
-        run: source lib/guard.sh && release_notes "$TAG" > "$RUNNER_TEMP/notes.md"
+        run: |
+          source lib/guard.sh
+          # Tags up to v1.0.2 have no release_notes; empty notes fall back to generated ones.
+          : > "$RUNNER_TEMP/notes.md"
+          if declare -F release_notes >/dev/null; then release_notes "$TAG" > "$RUNNER_TEMP/notes.md"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: notes
@@ -98,7 +111,7 @@ jobs:
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"
+            echo "Release $TAG already exists; its files are kept."
           else
             notes=(--generate-notes)
             if grep -q '[^[:space:]]' notes.md; then notes=(--notes-file notes.md); fi

@@ -24,7 +24,7 @@ def previews(doc: Document, root: Path) -> Report:
     pending = []
     with tempfile.TemporaryDirectory(dir=root) as directory:
         for n, page in enumerate(doc.pages):
-            previous = doc.assets.get(page.preview or "")
+            previous = doc.assets.get(page.preview) if page.preview is not None else None
             source = doc.assets[page.source["asset"]]
             path = member(root, f"previews/page-{n:04d}.pdf")
             reusable = (

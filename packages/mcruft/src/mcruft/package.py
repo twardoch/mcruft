@@ -165,7 +165,7 @@ def refresh(doc: Document) -> Report:
         raise PackageError(f"Cannot refresh assets: {exc}") from exc
     changed = {key for key, asset in doc.assets.items() if asset.sha256 != hashes[key]}
     for page in doc.pages:
-        preview = doc.assets.get(page.preview or "")
+        preview = doc.assets.get(page.preview) if page.preview is not None else None
         if (
             page.source["asset"] in changed
             or page.preview in changed

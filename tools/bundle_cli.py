@@ -61,18 +61,16 @@ def bundle(
         shutil.copy2(binary, copied)
         lipo = shutil.which("lipo")
         if lipo:
-            result = subprocess.run(
-                [lipo, "-info", str(copied)],
-                check=False,
+            found_archs = subprocess.run(
+                [lipo, "-archs", str(copied)],
+                check=True,
                 capture_output=True,
                 text=True,
                 timeout=30,
-            )
-            if (
-                result.returncode == 0
-                and "Non-fat" not in result.stdout
-                and "Architectures" in result.stdout
-            ):
+            ).stdout.split()
+            if arch not in found_archs:
+                raise ValueError(f"{binary} is not built for {arch}: {found_archs}")
+            if len(found_archs) > 1:
                 subprocess.run(
                     [lipo, str(copied), "-thin", arch, "-output", str(copied)],
                     check=True,

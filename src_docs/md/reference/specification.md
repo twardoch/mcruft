@@ -199,7 +199,8 @@ Adapters keep these guarantees whatever the installed CLI's defaults are:
 - Page selections keep their order and duplicates. Where a CLI drops duplicates (DesignCraft,
   VectorCraft), the adapter exports each page once or singly and assembles the PDF with pypdf.
 - Editable PDFs from VectorCraft embed the native document. CLIs that no longer do so by
-  default get `--preserve-editing`; a partial selection cannot carry it and yields a warning.
+  default get `--preserve-editing`; a partial selection cannot carry it and yields a warning. Combining
+  several source files or outlining text drops it.
 
 `doc.export(path, policy=…)` over pages from several assets proceeds as follows:
 
@@ -216,7 +217,7 @@ Adapters keep these guarantees whatever the installed CLI's defaults are:
 
 1. Extract the needed page indexes (pypdf).
 
-1. Combine in document order (pypdf) into a temporary file in the target directory.
+1. If there are several groups or an outline pass follows, combine in document order (pypdf) into a temporary file in the target directory.
 
 1. If `fonts="outline"`, run the outline pass on the result.
 
@@ -329,7 +330,8 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
   an explicit packaging version while recording the unchanged upstream executable version.
 
 - **Publication recovery.** `release.yml` can be dispatched again for an existing tag. It
-  skips files PyPI already has, so an interrupted upload resumes without a new version.
+  reuses the files of the existing GitHub release instead of rebuilding, and skips those
+  PyPI already has, so an interrupted upload resumes with identical bytes.
 
 ## 10. Out of scope for the MVP
 

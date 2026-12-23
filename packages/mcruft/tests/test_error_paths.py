@@ -7,6 +7,7 @@ import json
 import subprocess
 import zipfile
 from pathlib import Path
+from typing import get_type_hints
 
 import mcruft
 import pytest
@@ -16,6 +17,7 @@ from mcruft.engines.lib import engine as lib
 from mcruft.engines.lib import svg_size
 from mcruft.mcp import McpSession
 from mcruft.model import Asset, Media, Page
+from mcruft.page_ops import run
 from mcruft_photocraft import engine as photocraft
 from PIL import Image
 from pptx import Presentation
@@ -172,6 +174,24 @@ def test_merge_when_media_present_then_remaps_assets(tmp_path):
     assert len({m.id for m in merged.media}) == len(merged.assets) == 2
     assert {m.asset for m in merged.media} == set(merged.assets)
     assert doc.media[0].asset == "v", "Merging must not modify its inputs"
+
+
+def test_merge_when_asset_id_is_empty_then_absent_references_stay_absent(tmp_path):
+    doc = mcruft.new()
+    doc.assets[""] = Asset("", tmp_path / "a.pdf", "application/pdf", "0")
+    doc.pages.append(Page("p", (1, 1), {"asset": "", "index": 0}))
+    merged = mcruft.merge([doc])
+    (asset,) = merged.assets.values()
+    assert asset.derived_from is None and merged.pages[0].preview is None
+
+
+def test_run_when_engine_named_then_never_falls_back(pdf, tmp_path):
+    with pytest.raises(EngineUnavailable, match="missing"):
+        run("extract_pages", pdf, tmp_path / "o.pdf", "editable", engine="missing", pages=[0])
+
+
+def test_session_annotations_when_introspected_then_resolve():
+    assert get_type_hints(cli.CliEngine.session)["return"] is McpSession
 
 
 def test_edit_in_when_source_has_several_pages_then_unsupported(pdf):
@@ -359,6 +379,11 @@ def test_bundle_when_request_invalid_then_raises(bundler, tmp_path, monkeypatch)
         bundler.bundle("pdfcraft")
     with pytest.raises(ValueError, match="No version number"):
         bundler.bundle("pdfcraft", script(tmp_path / "cli", "echo unknown"), tmp_path)
+    lipo = script(tmp_path / "lipo", "echo x86_64")
+    monkeypatch.setattr(bundler.shutil, "which", lambda name: str(lipo))
+    with pytest.raises(ValueError, match="not built for arm64"):
+        bundler.bundle("pdfcraft", script(tmp_path / "cli", "echo 1.2.3"), tmp_path / "out")
+    assert not list((tmp_path / "out").iterdir())
 
 
 @pytest.mark.parametrize("universal", [True, False])
@@ -366,9 +391,9 @@ def test_bundle_main_when_lipo_present_then_thins_universal_binaries_only(
     bundler, tmp_path, monkeypatch, capsys, universal
 ):
     binary = script(tmp_path / "pdfcraft-cli", "echo 1.2.3")
-    kind = "Architectures in the fat file" if universal else "Non-fat file"
+    archs = "x86_64 arm64" if universal else "arm64"
     log = tmp_path / "log"
-    lipo = script(tmp_path / "lipo", f'echo "$*" >> "{log}"\necho "{kind}"')
+    lipo = script(tmp_path / "lipo", f'echo "$*" >> "{log}"\necho "{archs}"')
     monkeypatch.setattr(bundler.shutil, "which", lambda name: str(lipo))
     out, licenses = tmp_path / "dist", tmp_path / "licenses"
     (licenses / "nested").mkdir(parents=True)

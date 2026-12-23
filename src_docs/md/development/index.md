@@ -53,7 +53,7 @@ NOTICE. Preserve upstream licence files with `--license-dir`. Inspect metadata, 
 and an isolated install before publication. Never overwrite a published version's bytes.
 
 If an upload is interrupted, run `./publish.sh vX.Y.Z` again with the same tag. The workflow
-skips files PyPI already has.
+reuses the files of the existing GitHub release and skips those PyPI already has.
 
 Register every distribution on its PyPI Publishing page (new projects use
 [account publishing](https://pypi.org/manage/account/publishing/)). Owner `twardoch`,
