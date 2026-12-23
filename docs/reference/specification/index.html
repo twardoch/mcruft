@@ -1830,8 +1830,14 @@ characters (U+E000 is the page number); they stay only if the new text repeats t
 the editorial notes of IDML files (Loss <code>unsupported</code>). Both engines give all new text the format of the old first run (Loss
 <code>effects</code>); text linked through several DesignCraft frames is replaced as a whole (Loss <code>layout</code>).
 Loaded frames are refreshed afterwards. Any other edit empties <code>page.frames</code>.</p>
-<p>Frame-level write-back into the original asset (placing edited content back with
-<code>insert.picture</code>, <code>file.place</code> or <code>page_add_image</code>) is designed but deferred.</p>
+<p><code>frame.set_image(path)</code> puts a PNG or JPEG file, for example one edited in PhotoCraft, into an image
+frame in the same way (<code>picture.change</code>, <code>file.place</code>). The frame keeps its id, box and rotation;
+mcruft raises <code>EngineFailed</code> if any frame on the page moved or changed. The image is embedded, and
+turned upright first if it has an EXIF orientation, which the engines treat differently. The old crop
+is discarded: DeckCraft stretches the new image to the frame and DesignCraft fills the frame and crops
+(Loss <code>layout</code> when the proportions differ, or when they cannot be told because the frame is turned by
+about 45 degrees or is in a rotated group). Vector, media, table and group frames cannot be written back, because neither
+engine has a command that replaces them in place.</p>
 <h2 id="8-time-based-media">8. Time-based media<a class="headerlink" href="#8-time-based-media" title="Permanent link">&para;</a></h2>
 <p><code>Media</code> items reference video or audio assets and have no page of their own. FilmCraft reads and
 renders them; DeckCraft embeds them.</p>
@@ -1868,10 +1874,11 @@ tools/bundle_cli.py              builds the mcruft-&lt;product&gt;-bin wheels
     <code>mcruft-&lt;product&gt;-bin</code>.</li>
 <li><code>mcruft-&lt;product&gt;-bin</code>, a separate distribution: a platform wheel containing
     <code>mcruft_&lt;product&gt;_bin/bin/&lt;product&gt;-cli</code>, thinned to one architecture, plus a NOTICE, and the
-    product's LICENSE and ATTRIBUTION when <code>--license-dir</code> supplies them (the builder warns otherwise).</li>
+    product's licence notices. <code>publish-binary.sh</code> takes the CLI from the signed upstream release and
+    the notices from both that release and its source tag, because neither has all of them.</li>
 <li>
-<p>The MVP builds <code>macosx_11_0_arm64</code> only. The arm64 VectorCraft wheel is about 54 MB, under
-    PyPI's 100 MB default file limit; a universal one would not be.</p>
+<p>The MVP builds <code>macosx_11_0_arm64</code> only. With current CLIs the wheels take 45 to 97 MiB, under PyPI's
+    100 MiB default file limit; VectorCraft is the largest and leaves little room to grow.</p>
 </li>
 <li>
 <p><strong>Native binding.</strong> Pin every crate from one repo to the commit of the release tag that matches

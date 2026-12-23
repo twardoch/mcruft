@@ -1040,6 +1040,13 @@ the document and working file before retrying or saving after an error.</p>
 <p>The original file is never changed: the page switches to an edited copy, as with <code>edit_in</code>.
 All new text takes the format of the first characters it replaces. Frames inside a group are in
 <code>frame.children</code>.</p>
+<p>To replace a picture, give an image frame a PNG or JPEG file:</p>
+<div class="highlight"><pre><span></span><code><span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">doc</span><span class="o">.</span><span class="n">pages</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">load_frames</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"image"</span><span class="p">:</span>
+        <span class="n">frame</span><span class="o">.</span><span class="n">set_image</span><span class="p">(</span><span class="s2">"retouched.png"</span><span class="p">)</span>
+</code></pre></div>
+<p>The frame keeps its place and size. If the new image has other proportions, DeckCraft stretches it and
+DesignCraft crops it; the report then has a <code>layout</code> loss.</p>
 
 
 

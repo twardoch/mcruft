@@ -1218,7 +1218,7 @@ need suitable available backends. A page selection is a list of zero-based index
 <code>page.edit_in(engine)</code> is a synchronous context manager yielding a working <code>Path</code>.</p>
 <p><code>Asset</code> stores <code>id</code>, <code>path</code>, <code>media_type</code>, <code>sha256</code>, <code>role</code>, <code>derived_from</code> and <code>via</code>.
 Roles are <code>source</code>, <code>derived</code> and <code>preview</code>. <code>Frame</code> has <code>id</code>, <code>kind</code>,
-<code>bbox</code>, <code>rotation</code>, <code>text</code> and <code>children</code>; <code>frame.set_text(text)</code> returns a <code>Report</code>.
+<code>bbox</code>, <code>rotation</code>, <code>text</code> and <code>children</code>; <code>frame.set_text(text)</code> and <code>frame.set_image(path)</code> return a <code>Report</code>.
 <code>Media</code> has <code>id</code>, <code>asset</code>, <code>kind</code>
 and <code>duration_s</code>; see <a href="../../guide/media/">Video and audio</a> for <code>doc.add_media</code>,
 <code>doc.keyframes_to_pages</code>, <code>doc.pages_to_keyframes</code> and <code>page.place_media</code>.</p>
