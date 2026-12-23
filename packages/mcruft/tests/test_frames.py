@@ -3,6 +3,7 @@
 
 import json
 import zipfile
+from pathlib import Path
 
 import mcruft
 import pytest
@@ -116,6 +117,8 @@ def calls(monkeypatch):
 
     def call(args, report=None):
         args = [str(arg) for arg in args]
+        if args[0] == "script":  # The adapter deletes the file, so record its steps.
+            args[1:2] = [json.loads(line) for line in Path(args[1]).read_text().split("\n")]
         recorded.append(args)
         commands = [args[i + 1] for i, arg in enumerate(args) if arg == "--cmd"]
         return "\n".join(REPLIES.get(command, "{}") for command in commands)
@@ -178,12 +181,14 @@ def test_designcraft_frames_when_listed_then_uses_page_coordinates(calls, tmp_pa
 def test_designcraft_set_text_when_frames_are_linked_then_reports_it(calls, tmp_path, suffix, save):
     src, dst = tmp_path / f"a.{suffix}", tmp_path / f"b.{suffix}"
     report = designcraft.run("set_text", src, dst, policy="editable", page=1, frame="2", text="x")
-    assert calls[-1][3:] == [
-        "--cmd",
-        'story.setText={"story": 7, "text": "x"}',
-        "--cmd",
-        f'{save}={{"path": "{dst}"}}',
+    assert calls[-1] == [
+        "script",
+        {"command": "story.setText", "params": {"story": 7, "text": "x"}},
+        {"command": save, "params": {"path": str(dst)}},
+        "--in",
+        str(src),
     ]
+    assert list(tmp_path.iterdir()) == [], "the script must be deleted"
     assert [loss.kind for loss in report.losses] == ["effects", "layout"]
     with pytest.raises(EngineFailed, match="no text frame 4"):
         designcraft.run("set_text", src, dst, policy="editable", page=1, frame="4", text="x")
@@ -410,6 +415,7 @@ def test_fills_when_frame_is_turned_then_compares_its_own_shape(degrees, size, s
 
 def test_set_image_commands_when_run_then_name_frame_and_embed(calls, tmp_path):
     image = tmp_path / "new.png"
+    image.write_bytes(b"\0")
     for engine, ext in ((deckcraft, "pptx"), (designcraft, "idml")):
         engine.run(
             "set_image",
@@ -420,7 +426,8 @@ def test_set_image_commands_when_run_then_name_frame_and_embed(calls, tmp_path):
             frame="2",
             image=image,
         )
-    text = str(calls)
-    assert f'picture.change={{"path": "{image}", "ids": [2]}}' in text
-    assert 'slide.go={"index": 1}' in text
-    assert f'file.place={{"path": "{image}", "frame": 2, "embed": true}}' in text
+    deck, design = calls
+    assert 'slide.go={"index": 1}' in deck
+    assert f'picture.change={{"path": "{image}", "ids": [2]}}' in deck
+    params = {"base64": "AA==", "name": "new.png", "frame": 2}
+    assert design[1] == {"command": "file.place", "params": params}

@@ -171,9 +171,11 @@ def test_set_text_when_story_has_table_then_refused_and_document_unchanged(tmp_p
 def test_set_image_when_frame_has_picture_then_replaces_and_embeds_it(tmp_path, suffix):
     for name, color, size in (("red", "#ff0000", (80, 40)), ("blue", "#0000ff", (40, 80))):
         Image.new("RGB", size, color).save(tmp_path / f"{name}.png")
+    with Image.open(tmp_path / "blue.png") as image:  # Over the length limit of command lines.
+        image.resize((800, 1600)).save(tmp_path / "blue.png", compress_level=0)
     source = tmp_path / f"in.{suffix}"
     save = "file.exportIdml" if suffix == "idml" else "file.save"
-    red = {"path": str(tmp_path / "red.png"), "embed": True, "spread": 0, "x": 50, "y": 50}
+    red = {"path": str(tmp_path / "red.png"), "spread": 0, "x": 50, "y": 50}
     commands = [("file.place", red | {"width": 200}), (save, {"path": str(source)})]
     args = [arg for name, value in commands for arg in ("--cmd", f"{name}={json.dumps(value)}")]
     run_cli([engine.binary(), "run", *args])

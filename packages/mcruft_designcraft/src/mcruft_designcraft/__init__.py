@@ -1,6 +1,7 @@
 # this_file: packages/mcruft_designcraft/src/mcruft_designcraft/__init__.py
 """mcruft engine for DesignCraft, driven through `designcraft-cli`."""
 
+import base64
 import json
 import re
 from pathlib import Path
@@ -165,9 +166,14 @@ class DesigncraftEngine(CliEngine):
         if src.suffix.lower() == ".idml" and has_notes(src):
             report.losses.append(Loss("unsupported", "the document's editorial notes are dropped"))
         save = "file.exportIdml" if dst.suffix.lower() == ".idml" else "file.save"
-        target = f"{save}=" + json.dumps({"path": str(dst.absolute())})
-        edit = f"{command}=" + json.dumps(params)
-        self.call(["run", "--in", src, "--cmd", edit, "--cmd", target], report)
+        steps = [(command, params), (save, {"path": str(dst.absolute())})]
+        # Images and long texts do not fit on a command line.
+        script = dst.with_name(f"{dst.stem}.script")
+        try:
+            script.write_text("\n".join(json.dumps({"command": c, "params": p}) for c, p in steps))
+            self.call(["script", script, "--in", src], report)
+        finally:
+            script.unlink(missing_ok=True)
 
     def run(self, op: str, src: Path, dst: Path, *, policy: Policy, **opts: Any) -> Report:
         src, dst = Path(src), Path(dst)
@@ -177,8 +183,10 @@ class DesigncraftEngine(CliEngine):
             self.set_text(src, dst, opts["frame"], opts["text"], report)
             return report
         if op == "set_image":
-            # Embedded, because the page's asset has to work without the image file.
-            image = {"path": str(opts["image"]), "frame": int(opts["frame"]), "embed": True}
+            # Sent as data, the image is embedded; the page's asset must work without its file.
+            path = Path(opts["image"])
+            data = base64.b64encode(path.read_bytes()).decode()
+            image = {"base64": data, "name": path.name, "frame": int(opts["frame"])}
             self.edit(src, dst, "file.place", image, report)
             return report
         args: list[str | Path] = ["run", "--in", src]
