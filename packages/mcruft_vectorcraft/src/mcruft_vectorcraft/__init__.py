@@ -9,6 +9,7 @@ from typing import Any
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
+from mcruft.engines.lib import attachments
 from mcruft.report import EngineFailed, Loss, Policy, Report
 from pypdf import PdfReader, PdfWriter
 
@@ -66,8 +67,8 @@ class VectorcraftEngine(CliEngine):
     def pdf_options(self, dst: Path, policy: Policy) -> list[str]:
         """Keep the native document inside editable PDFs.
 
-        CLI 0.16 embedded it by default and rejects the flag; later CLIs embed it only on request.
-        Partial page selections cannot carry it, and the CLI then says so in its warnings.
+        CLI 0.16 embeds it by default and rejects the flag; later CLIs embed it only on request,
+        except in `run --export`, which always does. Partial page selections cannot carry it, and the CLI then says so in its warnings.
         """
         flag = "--preserve-editing"
         if (
@@ -96,6 +97,8 @@ class VectorcraftEngine(CliEngine):
                     shutil.copyfile(src, dst)
                     return report
                 self.call(["run", "--in", src, "--export", dst], report)
+            if dst.suffix.lower() == ".pdf" and attachments(dst):
+                report.warnings.append("the outlined PDF embeds an editable VectorCraft copy")
             report.losses.append(
                 Loss(
                     "layout",
@@ -130,9 +133,10 @@ class VectorcraftEngine(CliEngine):
                 with TemporaryDirectory(dir=dst.parent) as directory, PdfWriter() as writer:
                     for index, page in enumerate(pages):
                         part = Path(directory) / f"{index}.pdf"
-                        self.call(["convert", src, part, "--artboard", str(page), *options], report)
+                        self.call(["convert", src, part, "--artboard", str(page)], report)
                         writer.append(PdfReader(part))
                     writer.write(dst)
+                report.warnings.append("repeated pages: native document not embedded")
                 return report
             args += (
                 ["--artboard", str(pages[0])]

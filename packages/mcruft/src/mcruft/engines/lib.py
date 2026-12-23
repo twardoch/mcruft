@@ -50,6 +50,12 @@ def parsing(op: str, path: Path) -> Iterator[None]:
         raise EngineFailed(f"lib {op}: cannot read {path}: {exc}") from exc
 
 
+def attachments(path: Path) -> list[str]:
+    """Name the files embedded in a PDF, such as a native document kept for editing."""
+    with parsing("inspect", path):
+        return list(PdfReader(path).attachments)
+
+
 def svg_size(path: Path) -> tuple[float, float]:
     """Read an SVG's size in points from absolute dimensions, else from its viewBox."""
     root = ET.parse(path).getroot()

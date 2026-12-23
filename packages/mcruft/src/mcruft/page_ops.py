@@ -11,6 +11,7 @@ from typing import Any
 from .engines import registry
 from .engines.base import Engine, normalize_format
 from .engines.cli import pixel_scale
+from .engines.lib import attachments
 from .model import Document, Page
 from .report import EngineFailed, Loss, PackageError, Policy, Report, UnsupportedRoute
 
@@ -116,7 +117,13 @@ def pdf_pages(
             part = Path(directory) / f"group-{n}.pdf"
             members = list(group)
             numbers = [next(positions) for _ in members]
-            for report in group_pdf(doc, members, part, policy):
+            steps = group_pdf(doc, members, part, policy)
+            if (written := len(registry.inspect_file(part))) != len(members):
+                # A short part would silently lose pages and replace a good destination.
+                raise EngineFailed(
+                    f"{steps[-1].engine} wrote {written} pages instead of {len(members)}"
+                )
+            for report in steps:
                 reports.append(replace(report, losses=on_pages(report.losses, numbers)))
             parts.append(part)
         # Raster PDF routes flatten text already; VectorCraft cannot outline image-only pages.
@@ -128,12 +135,10 @@ def pdf_pages(
         if len(parts) > 1 or outline:
             # Combining drops document-level data, such as an embedded native document.
             result = Path(directory) / "combined.pdf"
-            reports.append(run("combine", parts[0], result, "editable", paths=parts))
-        elif (written := len(registry.inspect_file(result))) != len(pages):
-            # Never replace the destination with output that no later step has read.
-            raise EngineFailed(
-                f"{reports[-1].engine} wrote {written} pages instead of {len(pages)}"
-            )
+            combined = run("combine", parts[0], result, "editable", paths=parts)
+            if any(attachments(part) for part in parts):
+                combined.losses.append(Loss("unsupported", "embedded native document dropped"))
+            reports.append(combined)
         if outline:
             outlined = Path(directory) / "outlined.pdf"
             reports.append(run("outline_text", result, outlined, "fidelity"))

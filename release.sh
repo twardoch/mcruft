@@ -45,7 +45,13 @@ if not count:
 path.write_text(text)
 PY
 if ! TAG=$(uvx gitnextver --bump "$BUMP"); then
-    git checkout -- CHANGELOG.md
+    if git rev-parse --verify --quiet "refs/tags/$NEXT" >/dev/null; then
+        # Already committed and tagged: running this script again would skip a version.
+        echo "$NEXT is tagged locally but not confirmed on origin. Do not rerun release.sh; retry the push:" >&2
+        echo "  git push --atomic origin HEAD:refs/heads/$(git branch --show-current) refs/tags/$NEXT" >&2
+    else
+        git checkout -- CHANGELOG.md
+    fi
     exit 1
 fi
 if [[ "$TAG" != "$NEXT" ]]; then

@@ -11,6 +11,12 @@ this_file: CHANGELOG.md
 - Name the affected page in `Loss.page` for PDF and PNG exports.
 - Raise `EngineFailed`, naming the file, for damaged PDF, PPTX, SVG and image files instead of
   leaking the format library's own exceptions.
+- Report the embedded native document as lost when an export combines several files. The report
+  said it was still inside the PDF. Repeated pages and outlined PDFs are now described correctly.
+- Refuse to replace the destination when any part of a mixed or outlined export has the wrong
+  number of pages, not only for single-file exports.
+- `release.sh` no longer skips a version when run again after a failed push; it prints the push
+  command to retry.
 
 ## v1.0.4 (2026-12-23)
 

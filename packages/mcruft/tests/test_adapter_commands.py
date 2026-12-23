@@ -225,6 +225,7 @@ def test_vectorcraft_when_editable_pdf_then_requests_native_data_if_supported(
 ):
     fake_cli.replies["--help"] = "convert IN OUT" + " [--preserve-editing]" * supported
     src, dst = tmp_path / "a.svg", tmp_path / "a.pdf"
+    write_pdf(dst, [50])
     vectorcraft.run("convert", src, dst, policy="editable")
     vectorcraft.run("convert", src, tmp_path / "a.ai", policy="editable")
     vectorcraft.run("outline_text", src, dst, policy="fidelity")
@@ -233,12 +234,25 @@ def test_vectorcraft_when_editable_pdf_then_requests_native_data_if_supported(
     assert "--preserve-editing" not in other + outline
 
 
-def test_vectorcraft_when_outlining_then_reports_layout_loss(fake_cli, tmp_path):
+@pytest.mark.parametrize("embedded", [False, True])
+def test_vectorcraft_when_outlining_then_reports_loss_and_embedded_copy(
+    fake_cli, tmp_path, embedded
+):
+    def outline(args):
+        with PdfWriter() as writer:
+            writer.add_blank_page(50, 50)
+            if embedded:
+                writer.add_attachment("copy.vectorcraft", b"native")
+            writer.write(args[-1])
+        return "{}"
+
+    fake_cli.replies["type.createOutlines"] = outline
     report = vectorcraft.run(
         "outline_text", tmp_path / "a.pdf", tmp_path / "b.pdf", policy="fidelity"
     )
     assert [loss.kind for loss in report.losses] == ["layout"]
     assert "type.createOutlines" in fake_cli.commands()[0]
+    assert any("editable VectorCraft copy" in warning for warning in report.warnings) is embedded
 
 
 @pytest.mark.parametrize("target", ["b.pdf", "b.svg"])
@@ -287,7 +301,12 @@ def test_vectorcraft_when_pages_repeat_then_joins_single_exports(fake_cli, tmp_p
 
     fake_cli.replies |= {"info": ARTBOARDS, "convert": convert}
     dst = tmp_path / "out.pdf"
-    vectorcraft.run("export_pages", tmp_path / "a.ai", dst, policy="editable", pages=[1, 0, 1])
+    fake_cli.replies["--help"] = "--preserve-editing"
+    report = vectorcraft.run(
+        "export_pages", tmp_path / "a.ai", dst, policy="editable", pages=[1, 0, 1]
+    )
+    assert not any("--preserve-editing" in command for command in fake_cli.commands())
+    assert "repeated pages: native document not embedded" in report.warnings
     assert [float(p.mediabox.width) for p in PdfReader(dst).pages] == [144, 96, 144]
 
 

@@ -2,8 +2,9 @@
 """Check that export losses name the exported page they affect."""
 
 import mcruft
+import pytest
 from mcruft.engines import registry
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 from .fakes import Fake
 
@@ -47,3 +48,42 @@ def test_png_export_when_pages_selected_then_losses_match_file_numbers(isolated,
     report = document(tmp_path).export(tmp_path / "out.png", policy="fidelity", pages=[3, 2])
     assert [loss.page for loss in report.losses] == [0, 1]
     assert [path.name for path in report.outputs] == ["out-0000.png", "out-0001.png"]
+
+
+def test_pdf_export_when_combining_drops_embedded_document_then_reports_loss(isolated, tmp_path):
+    doc = document(tmp_path)
+    engine = registry.route("export_pages", "one", "pdf", "editable")[0]
+
+    def embed(op, src, dst, **opts):
+        with PdfWriter() as writer:
+            writer.add_blank_page(100, 200)
+            writer.add_attachment("art.one", b"native")
+            writer.write(dst)
+        return mcruft.Report(op, "editable", "fake", "1", [dst])
+
+    engine.run = embed
+    alone, mixed = tmp_path / "alone.pdf", tmp_path / "mixed.pdf"
+    assert doc.export(alone, policy="editable", pages=[2]).losses == []
+    assert list(PdfReader(alone).attachments) == ["art.one"]
+    report = doc.export(mixed, policy="editable", pages=[0, 2])
+    assert list(PdfReader(mixed).attachments) == []
+    assert [loss.detail for loss in report.losses] == ["embedded native document dropped"]
+
+
+@pytest.mark.parametrize("pages, policy", [([0, 2, 3], "editable"), ([2, 3], "fidelity")])
+def test_pdf_export_when_a_part_is_short_then_keeps_destination(isolated, tmp_path, pages, policy):
+    doc = document(tmp_path)
+    engine = registry.route("export_pages", "one", "pdf", "editable")[0]
+
+    def drop_page(op, src, dst, **opts):
+        with PdfWriter() as writer:
+            writer.add_blank_page(100, 200)
+            writer.write(dst)
+        return mcruft.Report(op, "editable", "fake", "1", [dst])
+
+    engine.run = drop_page
+    dst = tmp_path / "out.pdf"
+    dst.write_text("previous export")
+    with pytest.raises(mcruft.EngineFailed, match="fake wrote 1 pages instead of 2"):
+        doc.export(dst, policy=policy, pages=pages)
+    assert dst.read_text() == "previous export"

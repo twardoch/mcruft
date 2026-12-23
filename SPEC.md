@@ -204,7 +204,10 @@ Adapters keep these guarantees whatever the installed CLI's defaults are:
   VectorCraft), the adapter exports each page once or singly and assembles the PDF with pypdf.
 - Editable PDFs from VectorCraft embed the native document. CLIs that no longer do so by
   default get `--preserve-editing`; a partial selection cannot carry it and yields a warning. Combining
-  several source files or outlining text drops it.
+  several source files or outlining text drops it, reported as Loss `unsupported`; repeating pages
+  drops it with a warning. An outlined PDF embeds VectorCraft's outlined copy, also with a warning.
+- Every part must have as many pages as requested; otherwise the export fails and leaves an existing
+  target untouched.
 
 `doc.export(path, policy=…)` over pages from several assets proceeds as follows:
 
@@ -340,7 +343,8 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
 
 - **Publication recovery.** `release.yml` can be dispatched again for an existing tag. It
   reuses the files of the existing GitHub release instead of rebuilding, and skips those
-  PyPI already has, so an interrupted upload resumes with identical bytes.
+  PyPI already has, so an interrupted upload resumes with identical bytes. This covers releases that
+  hold only the six pure packages; v1.0.0 also carries binary wheels and is refused.
 
 ## 10. Out of scope for the MVP
 
