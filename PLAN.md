@@ -24,9 +24,12 @@ The MVP is released; its history is in `CHANGELOG.md`. This file holds remaining
 
 ## 1. Publish the new adapters
 
-- Register a trusted publisher on PyPI for `mcruft-{wordcraft,gridcraft,figcraft,cadcraft,lightcraft,
-  filmcraft,effectcraft,soundcraft}`: repository `twardoch/mcruft`, workflow `release.yml`,
-  environment `pypi`. Only the PyPI account owner can do this.
+- Release mcruft first: the adapters need a version newer than 1.0.4.
+- Upload `mcruft-{wordcraft,gridcraft,figcraft,cadcraft,lightcraft,filmcraft,effectcraft,soundcraft}` once
+  with a temporary PyPI API token, which creates the projects. Pending trusted publishers do not work
+  here: PyPI accepts only one per repository, workflow and environment, and three per account.
+- Give each new project a trusted publisher (repository `twardoch/mcruft`, workflow `release.yml`,
+  environment `pypi`) and delete the token. Only the PyPI account owner can do these steps.
 - Then add them to `RELEASED` in `build.sh`, raise the file count in `release.yml`, and add them to the
   `engines` and `all` extras.
   Check: `./build.sh` writes 14 wheels and 14 sdists; `mcruft[engines]` installs from PyPI.
