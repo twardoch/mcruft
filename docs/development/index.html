@@ -1002,12 +1002,12 @@
 <h1 id="development-and-releases">Development and releases<a class="headerlink" href="#development-and-releases" title="Permanent link">&para;</a></h1>
 <p>Clone <a href="https://github.com/twardoch/mcruft">twardoch/mcruft</a>, then:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--locked<span class="w"> </span>--all-packages<span class="w"> </span>--all-extras
-uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>.
-uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>format<span class="w"> </span>--check<span class="w"> </span>.
-uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>-q
+<span class="nb">source</span><span class="w"> </span>lib/guard.sh<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>run_gates
 ./build.sh
 </code></pre></div>
-<p>Product tests use real CLIs when available and write into temporary directories.
+<p><code>run_gates</code> checks lint, formatting, strict types and the tests, which must cover every line
+and branch. Product tests use real CLIs when available and write into temporary directories;
+the same adapters are also tested against a fake CLI, so the gates pass without any.
 The core build makes six wheels and six sdists. Native and binary artifacts are separate;
 they are not rebuilt by the Linux release workflow.</p>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h2>
@@ -1023,9 +1023,9 @@ workflow, commits that generated folder, and deploys the same output to GitHub P
 Pull requests build without publishing. Generated output is not the editing source.</p>
 <h2 id="releases">Releases<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h2>
 <p>The six pure-Python packages derive their version from Git tags through hatch-vcs.
-<code>./release.sh major</code> runs the gates, stamps the changelog and uses gitnextver to commit,
+<code>./release.sh [patch|minor|major]</code> runs the gates, stamps the changelog and uses gitnextver to commit,
 tag and push. <code>./publish.sh [vX.Y.Z]</code> dispatches the release workflow, which creates the tag.
-Either tag runs <code>.github/workflows/release.yml</code>: gates, build, GitHub release, then PyPI
+Use one or the other: a pushed tag already publishes. Either tag runs <code>.github/workflows/release.yml</code>: gates, build, GitHub release, then PyPI
 through trusted publishing (OIDC, no token).</p>
 <p>The <code>-bin</code> and native wheels are built locally (macOS arm64). <code>./publish-binary.sh &lt;package&gt; [version]</code> builds one, attaches it to a draft GitHub release and dispatches
 <code>.github/workflows/binaries.yml</code>, which uploads it to PyPI and deletes the draft. Drafts
@@ -1035,11 +1035,8 @@ create no Git tag, so hatch-vcs versions stay clean.</p>
 arm64. Package versions can differ from the embedded upstream CLI version, recorded in
 NOTICE. Preserve upstream licence files with <code>--license-dir</code>. Inspect metadata, hashes
 and an isolated install before publication. Never overwrite a published version's bytes.</p>
-<p><code>tools/resume_publish.py</code> previews hash-checked recovery for the six core/engine packages;
-it does not build native or CLI artifacts. Local previews remain credential-free.
-<code>--publish</code> now requires GitHub Actions OIDC and <code>uv publish --trusted-publishing always</code>;
-permanent-token fallback is disabled. Stop on a registry rate limit and preserve
-exact artifacts for a later attempt.</p>
+<p>If an upload is interrupted, run <code>./publish.sh vX.Y.Z</code> again with the same tag. The workflow
+skips files PyPI already has.</p>
 <p>Register every distribution on its PyPI Publishing page (new projects use
 <a href="https://pypi.org/manage/account/publishing/">account publishing</a>). Owner <code>twardoch</code>,
 repository <code>mcruft</code>, environment <code>pypi</code>: use workflow <code>release.yml</code> for the six
