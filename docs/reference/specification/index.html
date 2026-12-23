@@ -1570,7 +1570,8 @@ through, for example CMYK conversion of RGB images.</p>
 <li>Page selections keep their order and duplicates. Where a CLI drops duplicates (DesignCraft,
   VectorCraft), the adapter exports each page once or singly and assembles the PDF with pypdf.</li>
 <li>Editable PDFs from VectorCraft embed the native document. CLIs that no longer do so by
-  default get <code>--preserve-editing</code>; a partial selection cannot carry it and yields a warning.</li>
+  default get <code>--preserve-editing</code>; a partial selection cannot carry it and yields a warning. Combining
+  several source files or outlining text drops it.</li>
 </ul>
 <p><code>doc.export(path, policy=…)</code> over pages from several assets proceeds as follows:</p>
 <ol>
@@ -1593,7 +1594,7 @@ through, for example CMYK conversion of RGB images.</p>
 <p>Extract the needed page indexes (pypdf).</p>
 </li>
 <li>
-<p>Combine in document order (pypdf) into a temporary file in the target directory.</p>
+<p>If there are several groups or an outline pass follows, combine in document order (pypdf) into a temporary file in the target directory.</p>
 </li>
 <li>
 <p>If <code>fonts="outline"</code>, run the outline pass on the result.</p>
@@ -1707,7 +1708,8 @@ tools/bundle_cli.py              builds the mcruft-&lt;product&gt;-bin wheels
 </li>
 <li>
 <p><strong>Publication recovery.</strong> <code>release.yml</code> can be dispatched again for an existing tag. It
-  skips files PyPI already has, so an interrupted upload resumes without a new version.</p>
+  reuses the files of the existing GitHub release instead of rebuilding, and skips those
+  PyPI already has, so an interrupted upload resumes with identical bytes.</p>
 </li>
 </ul>
 <h2 id="10-out-of-scope-for-the-mvp">10. Out of scope for the MVP<a class="headerlink" href="#10-out-of-scope-for-the-mvp" title="Permanent link">&para;</a></h2>

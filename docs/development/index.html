@@ -1036,7 +1036,7 @@ arm64. Package versions can differ from the embedded upstream CLI version, recor
 NOTICE. Preserve upstream licence files with <code>--license-dir</code>. Inspect metadata, hashes
 and an isolated install before publication. Never overwrite a published version's bytes.</p>
 <p>If an upload is interrupted, run <code>./publish.sh vX.Y.Z</code> again with the same tag. The workflow
-skips files PyPI already has.</p>
+reuses the files of the existing GitHub release and skips those PyPI already has.</p>
 <p>Register every distribution on its PyPI Publishing page (new projects use
 <a href="https://pypi.org/manage/account/publishing/">account publishing</a>). Owner <code>twardoch</code>,
 repository <code>mcruft</code>, environment <code>pypi</code>: use workflow <code>release.yml</code> for the six
