@@ -6,6 +6,8 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+## v1.0.4 (2026-12-23)
+
 - Keep the native document VectorCraft embeds when a whole file is exported on its own.
   `export` reported it as embedded but dropped it while combining pages.
 - Resume an interrupted release with the files already on GitHub instead of rebuilding them.
