@@ -25,7 +25,10 @@ require_tagged_head() {
 }
 
 run_gates() {
-    uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q --cov
+    # `uv run` refreshes only the root package; sync all six so their metadata matches Git.
+    uv sync --locked --all-packages --all-extras --quiet &&
+        uv run ruff check . && uv run ruff format --check . &&
+        uv run mypy && uv run pytest -q --cov
 }
 
 # Print the CHANGELOG section of a tag; empty when it has none.
