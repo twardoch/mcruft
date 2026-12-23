@@ -6,6 +6,7 @@ from mcruft.engines.cli import run_cli
 from mcruft_vectorcraft import engine
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+from pypdf.annotations import FreeText
 from pypdf.generic import (
     ArrayObject,
     DictionaryObject,
@@ -153,39 +154,63 @@ def test_fidelity_export_when_pdf_has_no_text_then_succeeds(tmp_path, kind):
     assert mcruft.open(tmp_path / "out.pdf").pages[0].size == (50, 80)
 
 
-def test_outline_when_text_is_locked_then_reports_fonts_loss(tmp_path):
-    source, dst = tmp_path / "locked.pdf", tmp_path / "out.pdf"
-    font = {"/Type": "/Font", "/Subtype": "/Type1", "/BaseFont": "/Helvetica"}
+def layered_text(path, layers):
+    """Write one line of Helvetica per (text, state); the state lists its layer in /D."""
     with PdfWriter() as writer:
         page = writer.add_blank_page(200, 100)
-        layer = writer._add_object(
-            DictionaryObject(
-                {
-                    NameObject("/Type"): NameObject("/OCG"),
-                    NameObject("/Name"): TextStringObject("L"),
-                }
+        font = {"/Type": "/Font", "/Subtype": "/Type1", "/BaseFont": "/Helvetica"}
+        fonts = DictionaryObject({NameObject(k): NameObject(v) for k, v in font.items()})
+        properties, config, content = DictionaryObject(), DictionaryObject(), b""
+        for n, (text, state) in enumerate(layers.items()):
+            layer = writer._add_object(
+                DictionaryObject(
+                    {
+                        NameObject("/Type"): NameObject("/OCG"),
+                        NameObject("/Name"): TextStringObject(text),
+                    }
+                )
             )
-        )
+            properties[NameObject(f"/L{n}")] = layer
+            config[NameObject(state)] = ArrayObject([layer])
+            line = f"/OC /L{n} BDC BT /F1 20 Tf 10 {10 + 30 * n} Td ({text}) Tj ET EMC "
+            content += line.encode()
         page[NameObject("/Resources")] = DictionaryObject(
             {
-                NameObject("/Font"): DictionaryObject(
-                    {
-                        NameObject("/F1"): DictionaryObject(
-                            {NameObject(k): NameObject(v) for k, v in font.items()}
-                        )
-                    }
-                ),
-                NameObject("/Properties"): DictionaryObject({NameObject("/L"): layer}),
+                NameObject("/Font"): DictionaryObject({NameObject("/F1"): fonts}),
+                NameObject("/Properties"): properties,
             }
         )
-        content = StreamObject()
-        content.set_data(b"/OC /L BDC BT /F1 20 Tf 10 50 Td (Hi) Tj ET EMC")
-        page[NameObject("/Contents")] = writer._add_object(content)
-        locked = DictionaryObject({NameObject("/Locked"): ArrayObject([layer])})
+        stream = StreamObject()
+        stream.set_data(content)
+        page[NameObject("/Contents")] = writer._add_object(stream)
         writer.root_object[NameObject("/OCProperties")] = DictionaryObject(
-            {NameObject("/OCGs"): ArrayObject([layer]), NameObject("/D"): locked}
+            {NameObject("/OCGs"): ArrayObject(properties.values()), NameObject("/D"): config}
         )
+        writer.write(path)
+    return path
+
+
+@pytest.mark.parametrize(
+    "layers, kinds",
+    [
+        # Locked text is outlined; a dropped hidden layer is reported; hidden text alone stays live.
+        ({"Locked": "/Locked"}, {"layout", "unsupported"}),
+        ({"Shown": "/ON", "Hidden": "/OFF"}, {"layout", "unsupported"}),
+        ({"Hidden": "/OFF"}, {"fonts"}),
+    ],
+)
+def test_outline_when_text_is_in_layers_then_losses_describe_the_result(tmp_path, layers, kinds):
+    source, dst = layered_text(tmp_path / "in.pdf", layers), tmp_path / "out.pdf"
+    report = mcruft.open(source).export(dst, policy="fidelity")
+    assert {loss.kind for loss in report.losses} == kinds
+    assert PdfReader(dst).pages[0].extract_text() == ("Hidden" if kinds == {"fonts"} else "")
+
+
+def test_outline_when_only_form_has_text_then_reports_fonts_loss(tmp_path):
+    source, dst = tmp_path / "in.pdf", tmp_path / "out.pdf"
+    with PdfWriter() as writer:
+        writer.add_blank_page(200, 100)
+        writer.add_annotation(0, FreeText(text="Note", rect=(10, 10, 100, 40)))
         writer.write(source)
     report = engine.run("outline_text", source, dst, policy="fidelity")
-    assert "fonts" in [loss.kind for loss in report.losses]
-    assert PdfReader(dst).pages[0].extract_text() == "Hi"
+    assert [loss.kind for loss in report.losses] == ["fonts"]

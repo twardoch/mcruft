@@ -196,8 +196,9 @@ through, for example CMYK conversion of RGB images.
 
 VectorCraft refuses the command when it can select no text, as in a scan or a blank page. The pass then copies the
 document when source and target formats match, exports it without outlining otherwise, and adds a
-warning in both cases. VectorCraft cannot select text on hidden or locked layers, so every result is
-checked for live text, which is reported as Loss `fonts`.
+warning in both cases. Locked layers are unlocked first. Every result is checked for live
+text left in hidden layers, forms or annotations (Loss `fonts`). When VectorCraft re-imports a PDF
+with layers, it flattens the visible ones and drops hidden ones (Loss `unsupported`).
 
 ### 5.2 Document export pipeline
 
@@ -281,7 +282,8 @@ of a step that processes the whole result, such as the outline pass, and for `co
 
 Errors: `McruftError` → `UnsupportedRoute`, `EngineUnavailable`, `EngineFailed` (non-zero exit;
 includes the stderr tail and the command line; also a file that a format library cannot parse),
-`UnsupportedSchema`, `PackageError`. A missing file raises the usual `FileNotFoundError`.
+`UnsupportedSchema`, `PackageError`. Opening a missing file raises
+`FileNotFoundError`.
 
 ## 7. Round trip to a specialist engine
 

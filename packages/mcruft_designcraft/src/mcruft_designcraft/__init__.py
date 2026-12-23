@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
+from mcruft.engines.lib import keep_layers
 from mcruft.model import Frame
 from mcruft.report import EngineFailed, Loss, Policy, Report
 from pypdf import PdfReader, PdfWriter
@@ -158,7 +159,9 @@ class DesigncraftEngine(CliEngine):
                 with TemporaryDirectory(dir=dst.parent) as directory, PdfWriter() as writer:
                     once = Path(directory) / "unique.pdf"
                     self.call([*args, "--export", once], report)
-                    writer.append(PdfReader(once), pages=[unique.index(page) for page in pages])
+                    reader = PdfReader(once)
+                    writer.append(reader, pages=[unique.index(page) for page in pages])
+                    keep_layers(reader, writer)
                     writer.write(dst)
                 return report
         self.call([*args, "--export", dst], report)

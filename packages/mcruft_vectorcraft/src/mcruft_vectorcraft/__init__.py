@@ -9,7 +9,7 @@ from typing import Any
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
-from mcruft.engines.lib import attachments, has_text
+from mcruft.engines.lib import attachments, has_layers, has_text, keep_layers
 from mcruft.report import EngineFailed, Loss, Policy, Report
 from pypdf import PdfReader, PdfWriter
 
@@ -34,15 +34,17 @@ CONVERSIONS: list[tuple[str, str, Policy]] = [
 ]
 
 
-# Why the CLI refuses type.createOutlines: it can select nothing, or no text. Text on hidden or
-# locked layers cannot be selected either, so the result is checked for live text.
+# How the CLI's error ends when it can select nothing, or no text. It cannot select text on hidden
+# layers either, so the result is checked for live text.
 NO_TEXT = ("nothing selected", "Create Outlines: select text objects")
 
 
 def report_live_text(path: Path, report: Report) -> None:
     """Record a loss when an outline pass left text that still depends on fonts."""
     if has_text(path):
-        report.losses.append(Loss("fonts", "text on hidden or locked layers was not outlined"))
+        report.losses.append(
+            Loss("fonts", "text in hidden layers, forms or annotations was not outlined")
+        )
 
 
 class VectorcraftEngine(CliEngine):
@@ -93,11 +95,18 @@ class VectorcraftEngine(CliEngine):
         options = self.pdf_options(dst, policy)
         args: list[str | Path] = ["convert", src, dst]
         if op == "outline_text":
-            outline = ["--cmd", "select.all", "--cmd", "type.createOutlines"]
+            outline = [
+                "--cmd",
+                "layer.unlockAll",
+                "--cmd",
+                "select.all",
+                "--cmd",
+                "type.createOutlines",
+            ]
             try:
                 self.call(["run", "--in", src, *outline, "--export", dst], report)
             except EngineFailed as exc:
-                if not any(reason in str(exc) for reason in NO_TEXT):
+                if not str(exc).rstrip().endswith(NO_TEXT):
                     raise
                 report.warnings.append("no selectable text to outline")
                 if src.suffix.lower() == dst.suffix.lower():
@@ -106,6 +115,8 @@ class VectorcraftEngine(CliEngine):
                     return report
                 self.call(["run", "--in", src, "--export", dst], report)
             report_live_text(dst, report)
+            if src.suffix.lower() == ".pdf" and has_layers(src):
+                report.losses.append(Loss("unsupported", "layers flattened, hidden ones dropped"))
             if dst.suffix.lower() == ".pdf" and attachments(dst):
                 report.warnings.append("the outlined PDF embeds an editable VectorCraft copy")
             report.losses.append(
@@ -143,7 +154,9 @@ class VectorcraftEngine(CliEngine):
                     for index, page in enumerate(pages):
                         part = Path(directory) / f"{index}.pdf"
                         self.call(["convert", src, part, "--artboard", str(page)], report)
-                        writer.append(PdfReader(part))
+                        reader = PdfReader(part)
+                        writer.append(reader)
+                        keep_layers(reader, writer)
                     writer.write(dst)
                 report.warnings.append("repeated pages: native document not embedded")
                 return report

@@ -8,10 +8,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 from zipfile import BadZipFile
+from zlib import error as ZlibError
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 from pptx import Presentation
 from pptx.exc import PythonPptxError
 from pypdf import PdfReader, PdfWriter
@@ -24,17 +25,21 @@ from .base import Capability, Engine
 from .cli import page_indexes, pixel_scale
 
 # What the format libraries raise for damaged input. Lookup, type and value errors are included
-# because the parsers hit them on files that are well-formed but incomplete.
+# because the parsers hit them on files that are well-formed but incomplete. SyntaxError is the
+# base of the XML errors.
 PARSE_ERRORS = (
     PyPdfError,
     DependencyError,
     PythonPptxError,
-    ET.ParseError,
     BadZipFile,
-    UnidentifiedImageError,
+    ZlibError,
     Image.DecompressionBombError,
+    AssertionError,
     AttributeError,
     LookupError,
+    NotImplementedError,
+    OSError,
+    SyntaxError,
     TypeError,
     ValueError,
 )
@@ -46,9 +51,23 @@ def parsing(op: str, path: Path) -> Iterator[None]:
     try:
         yield
     except PARSE_ERRORS as exc:
-        if isinstance(exc, PythonPptxError) and not path.exists():
-            raise FileNotFoundError(path) from exc
+        if isinstance(exc, OSError) and exc.errno is not None:
+            raise  # The file system failed, not the parser.
         raise EngineFailed(f"lib {op}: cannot read {path}: {exc}") from exc
+
+
+def entry(owner: DictionaryObject, key: str) -> DictionaryObject:
+    """Resolve a dictionary value, treating missing or malformed ones as empty."""
+    value = owner.get(key)
+    value = value.get_object() if value is not None else None
+    return value if isinstance(value, DictionaryObject) else DictionaryObject()
+
+
+def items(owner: DictionaryObject, key: str) -> list[Any]:
+    """Resolve an array value, treating missing or malformed ones as empty."""
+    value = owner.get(key)
+    value = value.get_object() if value is not None else None
+    return list(value) if isinstance(value, ArrayObject) else []
 
 
 def keep_layers(reader: PdfReader, writer: PdfWriter) -> None:
@@ -56,38 +75,53 @@ def keep_layers(reader: PdfReader, writer: PdfWriter) -> None:
 
     Call it after adding the reader's pages, so that cloning finds the layers they refer to.
     """
-    if "/OCProperties" not in reader.root_object:
+    source = entry(reader.root_object, "/OCProperties")
+    if not source:
         return
-    added = cast(DictionaryObject, reader.root_object["/OCProperties"]).clone(writer)
-    if "/OCProperties" not in writer.root_object:
+    added = source.clone(writer)
+    merged = entry(writer.root_object, "/OCProperties")
+    if not merged:
         writer.root_object[NameObject("/OCProperties")] = added
         return
-    merged = cast(DictionaryObject, writer.root_object["/OCProperties"])
-    config = cast(DictionaryObject, added.get("/D", DictionaryObject()))
-    target = cast(DictionaryObject, merged.setdefault(NameObject("/D"), DictionaryObject()))
-    layers = list(added.get("/OCGs", []))
+    config, target = entry(added, "/D"), entry(merged, "/D")
+    merged[NameObject("/D")] = target
+    layers = items(added, "/OCGs")
     # List every layer explicitly, because the first file's base state applies to all of them.
-    if config.get("/BaseState") == "/OFF":
-        hidden = [layer for layer in layers if layer not in config.get("/ON", [])]
+    state = config.get("/BaseState")
+    if state is not None and state.get_object() == "/OFF":
+        hidden = [layer for layer in layers if layer not in items(config, "/ON")]
     else:
-        hidden = [layer for layer in layers if layer in config.get("/OFF", [])]
+        hidden = [layer for layer in layers if layer in items(config, "/OFF")]
     visible = [layer for layer in layers if layer not in hidden]
     for owner, key, values in (
         (merged, "/OCGs", layers),
         (target, "/OFF", hidden),
         (target, "/ON", visible),
-        (target, "/Order", list(config.get("/Order", []))),
-        (target, "/Locked", list(config.get("/Locked", []))),
+        (target, "/Order", items(config, "/Order")),
+        (target, "/Locked", items(config, "/Locked")),
     ):
-        owner[NameObject(key)] = ArrayObject([*owner.get(key, []), *values])
+        owner[NameObject(key)] = ArrayObject([*items(owner, key), *values])
+
+
+def has_layers(path: Path) -> bool:
+    """Tell whether a PDF defines layers."""
+    with parsing("inspect", path):
+        return bool(entry(PdfReader(path).root_object, "/OCProperties"))
 
 
 def has_text(path: Path) -> bool:
-    """Tell whether a PDF or SVG still holds live text rather than outlines."""
+    """Tell whether a PDF or SVG still holds text that depends on fonts."""
     with parsing("inspect", path):
         if path.suffix.lower() == ".svg":
             return any(node.tag.rpartition("}")[2] == "text" for node in ET.parse(path).iter())
-        return any(page.extract_text().strip() for page in PdfReader(path).pages)
+        return any(
+            page.extract_text().strip()
+            or any(
+                note.get_object().get("/Subtype") in ("/Widget", "/FreeText")
+                for note in items(page, "/Annots")
+            )
+            for page in PdfReader(path).pages
+        )
 
 
 def attachments(path: Path) -> list[str]:

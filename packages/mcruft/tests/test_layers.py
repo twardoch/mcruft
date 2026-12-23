@@ -4,7 +4,15 @@
 import pytest
 from mcruft.engines.lib import engine
 from pypdf import PdfWriter
-from pypdf.generic import ArrayObject, DictionaryObject, NameObject, StreamObject, TextStringObject
+from pypdf.generic import (
+    ArrayObject,
+    DictionaryObject,
+    NameObject,
+    NullObject,
+    NumberObject,
+    StreamObject,
+    TextStringObject,
+)
 
 pdfium = pytest.importorskip("pypdfium2")
 
@@ -59,3 +67,53 @@ def test_combine_when_files_have_layers_then_each_keeps_its_visibility(tmp_path,
     dst = tmp_path / "out.pdf"
     engine.run("combine", parts[0], dst, policy="editable", paths=parts)
     assert painted(dst) == painted(parts[0]) + painted(parts[1])
+
+
+def rewrite(path, change):
+    """Edit the layer dictionary of a finished PDF in place."""
+    writer = PdfWriter(clone_from=path)
+    change(writer, writer.root_object["/OCProperties"].get_object())
+    writer.write(path)
+    return path
+
+
+def indirect_config(writer, layers):
+    config = layers["/D"]
+    if "/BaseState" in config:
+        config[NameObject("/BaseState")] = writer._add_object(config["/BaseState"])
+    config[NameObject("/OFF")] = writer._add_object(config.get("/OFF", ArrayObject()))
+    layers[NameObject("/D")] = writer._add_object(config)
+
+
+@pytest.mark.parametrize("first", [HIDDEN, VISIBLE])
+@pytest.mark.parametrize("second", [HIDDEN, HIDDEN_BY_BASE])
+def test_combine_when_layer_settings_are_indirect_then_visibility_is_kept(tmp_path, first, second):
+    parts = [
+        rewrite(layered(tmp_path / f"{n}.pdf", config), indirect_config)
+        for n, config in enumerate((first, second))
+    ]
+    dst = tmp_path / "out.pdf"
+    engine.run("combine", parts[0], dst, policy="editable", paths=parts)
+    assert painted(dst) == [first == VISIBLE, False]
+
+
+@pytest.mark.parametrize("key", ["/D", "/OCGs"])
+@pytest.mark.parametrize("value", [NullObject(), NumberObject(7), ArrayObject()])
+@pytest.mark.parametrize("damaged", [0, 1])
+def test_combine_when_layer_settings_are_malformed_then_still_exports(
+    tmp_path, key, value, damaged
+):
+    parts = [layered(tmp_path / f"{n}.pdf", HIDDEN) for n in range(2)]
+    rewrite(parts[damaged], lambda _, layers: layers.update({NameObject(key): value}))
+    dst = tmp_path / "out.pdf"
+    engine.run("combine", parts[0], dst, policy="editable", paths=parts)
+    assert len(painted(dst)) == 2
+
+
+def test_extract_when_layer_dictionary_is_null_then_ignores_it(tmp_path):
+    source, dst = layered(tmp_path / "in.pdf", VISIBLE), tmp_path / "out.pdf"
+    writer = PdfWriter(clone_from=source)
+    writer.root_object[NameObject("/OCProperties")] = NullObject()
+    writer.write(source)
+    engine.run("extract_pages", source, dst, policy="editable", pages=[0])
+    assert len(painted(dst)) == 1

@@ -247,6 +247,7 @@ def test_vectorcraft_when_outlining_then_reports_loss_and_embedded_copy(
         return "{}"
 
     fake_cli.replies["type.createOutlines"] = outline
+    write_pdf(tmp_path / "a.pdf", [50])
     report = vectorcraft.run(
         "outline_text", tmp_path / "a.pdf", tmp_path / "b.pdf", policy="fidelity"
     )
@@ -281,7 +282,7 @@ def test_vectorcraft_when_nothing_to_outline_then_keeps_document(
 
 def test_vectorcraft_when_outlining_fails_otherwise_then_error_propagates(fake_cli, tmp_path):
     def crash(args):
-        raise EngineFailed("cannot open file")
+        raise EngineFailed("nothing selected.pdf: cannot open file")
 
     fake_cli.replies["type.createOutlines"] = crash
     with pytest.raises(EngineFailed, match="cannot open file"):

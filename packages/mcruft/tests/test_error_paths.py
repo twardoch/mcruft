@@ -439,7 +439,7 @@ def test_open_when_file_is_corrupt_then_engine_failed(tmp_path, suffix, content)
         mcruft.open(path)
 
 
-@pytest.mark.parametrize("suffix", ["pdf", "pptx", "svg", "png"])
+@pytest.mark.parametrize("suffix", ["pdf", "pptx", "svg", "png", "psd", "ai", "xyz"])
 def test_open_when_file_is_missing_then_file_not_found(tmp_path, suffix):
     with pytest.raises(FileNotFoundError):
         mcruft.open(tmp_path / f"absent.{suffix}")
@@ -452,3 +452,31 @@ def test_pdf_assembly_when_source_is_corrupt_then_engine_failed(tmp_path, op):
     opts = {"pages": [0]} if op == "extract_pages" else {"paths": [path]}
     with pytest.raises(EngineFailed, match="broken.pdf"):
         lib.run(op, path, tmp_path / "out.pdf", policy="editable", **opts)
+
+
+def test_open_when_presentation_xml_is_broken_then_engine_failed(tmp_path):
+    good, bad = tmp_path / "good.pptx", tmp_path / "bad.pptx"
+    Presentation().save(good)
+    with zipfile.ZipFile(good) as source, zipfile.ZipFile(bad, "w") as target:
+        for name in source.namelist():
+            target.writestr(name, b"<broken" if name.endswith(".xml") else source.read(name))
+    with pytest.raises(EngineFailed, match="bad.pptx"):
+        mcruft.open(bad)
+
+
+@pytest.mark.parametrize(
+    "error, expected",
+    [
+        (OSError("Truncated File Read"), EngineFailed),
+        (PermissionError(13, "denied"), PermissionError),
+    ],
+)
+def test_inspect_when_reading_fails_then_only_parse_errors_are_translated(
+    tmp_path, monkeypatch, error, expected
+):
+    def fail(path):
+        raise error
+
+    monkeypatch.setattr(lib, "page_sizes", fail)
+    with pytest.raises(expected):
+        lib.inspect(tmp_path / "a.png")

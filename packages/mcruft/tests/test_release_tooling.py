@@ -123,7 +123,10 @@ def test_release_notes_when_tag_has_section_then_prints_only_it(tmp_path):
     assert notes("v9.9.9") == ""
 
 
-def test_push_retry_when_origin_moved_on_then_printed_commands_finish_release(tmp_path):
+@pytest.fixture
+def stranded(tmp_path):
+    """Set up a tagged release whose push failed because `origin` had moved on."""
+
     def git(*args, cwd="work"):
         identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
         return subprocess.run(
@@ -134,33 +137,61 @@ def test_push_retry_when_origin_moved_on_then_printed_commands_finish_release(tm
             text=True,
         ).stdout.strip()
 
+    def commit(message, cwd="work", **files):
+        for name, text in files.items():
+            (tmp_path / cwd / name).write_text(text)
+        git("add", ".", cwd=cwd)
+        git("commit", "--allow-empty", "-m", message, cwd=cwd)
+
+    def retry():
+        # Run the printed text as a user would paste it, without `set -e`.
+        script = 'source "$1"; text=$(push_retry v1.2.3); set +e; eval "$text"'
+        return subprocess.run(
+            ["bash", "-c", script, "bash", str(GUARD)],
+            cwd=tmp_path / "work",
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
     (tmp_path / "origin").mkdir()
     git("init", "--bare", "--initial-branch=main", cwd="origin")
     git("clone", "origin", "work", cwd=".")
     git("checkout", "-B", "main")
     git("config", "user.name", "Test")
     git("config", "user.email", "test@example.invalid")
-    git("commit", "--allow-empty", "-m", "base")
+    commit("base")
     git("push", "origin", "main")
-    git("clone", "origin", "bot", cwd=".")
-    git("commit", "--allow-empty", "-m", "docs [skip ci]", cwd="bot")
-    git("push", "origin", "main", cwd="bot")
-    (tmp_path / "work/CHANGELOG.md").write_text("stamped")
-    git("add", ".")
-    git("commit", "-m", "v1.2.3")
+    git("clone", "origin", "other", cwd=".")
+    commit("v1.2.3", notes="stamped")
     git("tag", "-a", "v1.2.3", "-m", "v1.2.3")
-    # Running the printed commands is the check: a plain push would be rejected here.
-    subprocess.run(
-        ["bash", "-c", 'set -e; source "$1"; eval "$(push_retry v1.2.3)"', "bash", str(GUARD)],
-        cwd=tmp_path / "work",
-        check=True,
-        capture_output=True,
-    )
+    return git, commit, retry
+
+
+def test_push_retry_when_origin_moved_on_then_finishes_release(stranded):
+    git, commit, retry = stranded
+    commit("docs [skip ci]", cwd="other")
+    git("push", "origin", "main", cwd="other")
+    assert retry().returncode == 0
     assert git("rev-parse", "v1.2.3^{commit}", cwd="origin") == git(
         "rev-parse", "main", cwd="origin"
     )
-    assert git("log", "--format=%s", "main", cwd="origin").splitlines() == [
-        "v1.2.3",
-        "docs [skip ci]",
-        "base",
-    ]
+    history = git("log", "--format=%s", "main", cwd="origin").splitlines()
+    assert history == ["v1.2.3", "docs [skip ci]", "base"]
+
+
+def test_push_retry_when_rebase_conflicts_then_publishes_nothing(stranded):
+    git, commit, retry = stranded
+    commit("conflict", cwd="other", notes="different")
+    git("push", "origin", "main", cwd="other")
+    before = git("rev-parse", "v1.2.3")
+    assert retry().returncode != 0
+    assert git("tag", cwd="origin") == "" and git("rev-parse", "v1.2.3") == before
+
+
+def test_push_retry_when_tag_had_arrived_then_changes_nothing(stranded):
+    git, _, retry = stranded
+    git("push", "origin", "main", "v1.2.3")
+    before = git("rev-parse", "v1.2.3")
+    assert retry().returncode == 0
+    assert git("rev-parse", "v1.2.3") == before == git("rev-parse", "v1.2.3", cwd="origin")

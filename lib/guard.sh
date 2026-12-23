@@ -66,11 +66,12 @@ print(f"Verified {len(files)} distributions at {expected}")
 PY
 }
 
-# Print the commands that finish a release whose push failed, even if origin moved on meanwhile.
+# Print one command that finishes a release whose push failed. It stops if the tag did arrive, and
+# at the first failing step: pushing a tag publishes, so a conflicted rebase must never be tagged.
 push_retry() {
     local branch
     branch=$(git branch --show-current)
-    echo "git pull --rebase origin $branch"
-    echo "git tag --force --annotate $1 --message $1"
-    echo "git push --atomic origin HEAD:refs/heads/$branch refs/tags/$1"
+    echo "git ls-remote --exit-code origin refs/tags/$1 || { git pull --rebase origin $branch \\"
+    echo "  && git tag --force --annotate $1 --message $1 \\"
+    echo "  && git push --atomic origin HEAD:refs/heads/$branch refs/tags/$1; }"
 }

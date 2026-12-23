@@ -1,6 +1,7 @@
 # this_file: packages/mcruft/src/mcruft/engines/registry.py
 """Engine discovery and capability-based routing."""
 
+from errno import ENOENT
 from importlib.metadata import entry_points
 from pathlib import Path
 
@@ -51,6 +52,8 @@ def route(
 
 def inspect_file(path: Path) -> list[tuple[float, float]]:
     """Return page sizes in points using whichever engine can read the file."""
+    if not path.exists():
+        raise FileNotFoundError(ENOENT, "No such file", str(path))
     fmt = path.suffix.lower().lstrip(".")
     engine, _ = route("inspect", fmt, fmt, "editable")
     return engine.inspect(path)
