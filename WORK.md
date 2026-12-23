@@ -10,7 +10,7 @@ Done:
 
 - Every item of the previous `TODO.md`: page numbers on losses, translated library errors, outlining of
   documents without text, concurrent engine probing, frames with `set_text`, media, batch-2 adapters.
-- Three independent reviews (the released code, the first fixes, the new features); all their
+- Four independent reviews (the released code and each round of fixes and features); all their
   findings are fixed. The most serious one exposed hidden PDF layers in every PDF export.
 
 Results: all gates pass with 100% line and branch coverage, with and without the product CLIs. DeckCraft,

@@ -302,7 +302,7 @@ that works on several pages of one asset repeats its loss for each of them. It i
 of a step that processes the whole result, such as the outline pass, and for `convert`.
 
 Errors: `McruftError` → `UnsupportedRoute`, `EngineUnavailable`, `EngineFailed` (non-zero exit;
-includes the stderr tail and the command line; also a file that a format library cannot parse),
+includes the command line and the end of stderr, or of stdout if stderr is empty; also a file that a format library cannot parse),
 `UnsupportedSchema`, `PackageError`. Opening a missing file raises
 `FileNotFoundError`.
 
@@ -323,6 +323,8 @@ MVP: **page-level only.** `with page.edit_in("photocraft") as path:`
 1. Yields the path for the caller (CLI, MCP session or GUI) to edit.
 1. On exit, if the hash changed, adds the file as a `derived` asset with provenance and points
    `page.source` at it. Later exports use the edited asset, and the preview is dropped.
+   If the edited file no longer has the page, mcruft raises `EngineFailed`, leaves the page as it
+   was and keeps the edited file.
 
 ### 7.1 Frames
 
@@ -336,8 +338,12 @@ belong to none. Kinds without a counterpart (tables) become `group` without chil
 
 `frame.set_text(text)` runs inside the §7 edit transaction, so the source asset stays untouched and
 only this page uses the edited copy. mcruft reads the page back and raises `EngineFailed` if the
-engine ignored the edit, changed another frame, or renumbered frames. DesignCraft text with tables,
-footnotes or anchored objects is refused (`UnsupportedRoute`), because replacing it deletes them. Both engines give all new text the format of the old first run (Loss
+engine ignored the edit, changed another frame, or renumbered frames. It raises `ValueError` if the
+frames in the file are no longer the loaded ones. DesignCraft text with tables, footnotes, endnotes,
+notes, anchored objects, index entries or cross-references is refused (`UnsupportedRoute`), because
+replacing it deletes them. Page numbers, variables and similar appear as single private-use
+characters (U+E000 is the page number); they stay only if the new text repeats them. DesignCraft drops
+the editorial notes of IDML files (Loss `unsupported`). Both engines give all new text the format of the old first run (Loss
 `effects`); text linked through several DesignCraft frames is replaced as a whole (Loss `layout`).
 Loaded frames are refreshed afterwards. Any other edit empties `page.frames`.
 

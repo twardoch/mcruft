@@ -19,7 +19,7 @@ from .base import Engine
 
 
 def run_cli(argv: Sequence[str | Path], timeout: float = 600) -> subprocess.CompletedProcess[str]:
-    """Run a CLI with absolute paths; failures carry the argv and the end of stderr."""
+    """Run a CLI with absolute paths; failures carry the argv and the end of its messages."""
     args = [str(arg.absolute()) if isinstance(arg, Path) else arg for arg in argv]
     try:
         return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=True)

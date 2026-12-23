@@ -20,16 +20,23 @@ except ImportError:
 # PNG and JPEG stay with the core library and PhotoCraft, which need no photo development.
 SOURCES = ("dng", "tif", "tiff", "webp", "avif")
 
+NEW_SUBFILE_TYPE = 254  # TIFF tag
+
 
 def image_count(path: Path) -> int:
     """Count the images in a multi-page TIFF or animation; raw files hold one photo."""
     if path.suffix.lower() == ".dng":
         return 1  # Its other images are thumbnails.
+    count = 0
     try:
         with Image.open(path) as image:
-            return getattr(image, "n_frames", 1)
+            for index in range(getattr(image, "n_frames", 1)):
+                image.seek(index)
+                tags = getattr(image, "tag_v2", {})
+                count += not tags.get(NEW_SUBFILE_TYPE, 0) & 1  # Bit 0 marks a thumbnail.
     except OSError:
-        return 1  # LightCraft reads variants that Pillow does not.
+        pass  # LightCraft reads variants that Pillow does not.
+    return count
 
 
 class LightcraftEngine(DocumentEngine):

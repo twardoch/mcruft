@@ -4,6 +4,7 @@
 import math
 import os
 from collections.abc import Iterator
+from itertools import zip_longest
 
 from .editing import edit_in
 from .engines import registry
@@ -46,11 +47,17 @@ def check_edit(before: list[Frame], after: list[Frame], target: str, text: str) 
     """
     old, new = list(walk(before)), list(walk(after))
     if [frame.id for frame in old] != [frame.id for frame in new]:
-        raise EngineFailed("Saving the edit would add, drop or renumber frames on the page")
+        raise EngineFailed(
+            "Saving the edit would add, drop or renumber frames on the page, "
+            "or move one off it by resizing"
+        )
     previous = next(frame.text for frame in old if frame.id == target)
     for was, now in zip(old, new, strict=True):
         if was.id == target and not same_text(now.text, text):
-            raise EngineFailed(f"The engine did not change the text of frame {target}")
+            raise EngineFailed(
+                f"Frame {target} does not hold the new text after saving: the engine ignored "
+                "the edit, or the format cannot store some of its characters"
+            )
         # Linked frames show the same story, so they change together.
         linked = same_text(was.text, previous) and same_text(now.text, text)
         if was.id != target and not linked and not same_text(was.text, now.text):
@@ -79,8 +86,9 @@ def set_text(frame: Frame, text: str) -> Report:
     loaded = page.frames
     with edit_in(page, engine.name) as path:
         before = engine.frames(path, index)
-        if [item.id for item in walk(before)] != [item.id for item in walk(loaded)]:
-            raise ValueError("The file changed since page.load_frames(); call it again")
+        pairs = list(zip_longest(walk(before), walk(loaded)))
+        if not all(a and b and a.id == b.id and same_text(a.text, b.text) for a, b in pairs):
+            raise ValueError("The frames changed since page.load_frames(); call it again")
         staged = path.with_name(f"{path.stem}-text{path.suffix}")
         try:
             report = engine.run(

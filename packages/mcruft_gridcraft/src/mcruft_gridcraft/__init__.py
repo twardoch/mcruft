@@ -24,15 +24,19 @@ class GridcraftEngine(DocumentEngine):
     SOURCES = ("xlsx",)
     CONVERSIONS = (("xlsx", "csv"),)
 
-    def export_pdf(self, src: Path, dst: Path, report: Report) -> None:
-        # GridCraft opens damaged workbooks as empty ones.
+    def check(self, src: Path) -> None:
+        """Refuse damaged workbooks, which GridCraft opens as if they were empty or text."""
         if not is_zipfile(src):
             raise EngineFailed(f"{self.name}: {src} is not an XLSX workbook")
+
+    def export_pdf(self, src: Path, dst: Path, report: Report) -> None:
+        self.check(src)
         # `convert` prints only the active sheet.
         target = json.dumps({"path": str(dst.absolute()), "sheets": "all"})
         self.call(["run", "--in", src, "--cmd", f"file.exportPdf={target}"], report)
 
     def convert(self, src: Path, dst: Path, report: Report) -> None:
+        self.check(src)
         super().convert(src, dst, report)
         report.losses.append(Loss("unsupported", "only values of the active sheet are exported"))
 

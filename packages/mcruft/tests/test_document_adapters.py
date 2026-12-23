@@ -128,6 +128,7 @@ def test_png_route_when_pdfium_is_missing_then_not_declared(monkeypatch):
 )
 def test_convert_when_not_pdf_then_uses_convert(calls, tmp_path, engine, src, dst, losses):
     source, target = tmp_path / f"in.{src}", tmp_path / f"out.{dst}"
+    write_zip(source)
     report = engine.run("convert", source, target, policy="editable")
     assert calls == [["convert", str(source), str(target)]]
     assert [loss.kind for loss in report.losses] == losses
@@ -189,6 +190,8 @@ def test_gridcraft_when_workbook_is_junk_then_engine_failed(calls, tmp_path):
     source.write_text("nope")
     with pytest.raises(EngineFailed, match="not an XLSX"):
         gridcraft.inspect(source)
+    with pytest.raises(EngineFailed, match="not an XLSX"):
+        gridcraft.run("convert", source, tmp_path / "out.csv", policy="editable")
 
 
 @pytest.mark.parametrize("suffix, losses", [("tif", ["unsupported"]), ("dng", [])])
@@ -198,3 +201,13 @@ def test_lightcraft_when_file_has_more_images_then_reports_it(calls, tmp_path, s
     image.save(source, format="TIFF", save_all=True, append_images=[image])
     report = lightcraft.run("convert", source, tmp_path / "out.pdf", policy="fidelity")
     assert [loss.kind for loss in report.losses] == losses
+
+
+def test_lightcraft_when_tiff_has_thumbnail_then_it_is_not_counted(calls, tmp_path):
+    source, thumbnail = tmp_path / "in.tif", Image.new("RGB", (5, 5))
+    thumbnail.encoderinfo = {"tiffinfo": {254: 1}}
+    Image.new("RGB", (10, 10)).save(source, save_all=True, append_images=[thumbnail])
+    with Image.open(source) as image:
+        image.seek(1)
+        assert image.tag_v2[254] == 1
+    assert lightcraft.run("convert", source, tmp_path / "o.pdf", policy="fidelity").losses == []

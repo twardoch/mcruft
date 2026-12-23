@@ -2,9 +2,11 @@
 """mcruft engine for DesignCraft, driven through `designcraft-cli`."""
 
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Literal
+from zipfile import ZipFile, is_zipfile
 
 from mcruft.engines.base import Capability
 from mcruft.engines.cli import CliEngine, page_indexes, pixel_scale
@@ -32,8 +34,27 @@ KINDS: dict[str, Literal["text", "image", "group"]] = {
 }
 
 
-# DesignCraft marks tables, footnotes and anchored objects in text with characters from here.
-EMBEDDED = range(0xE000, 0xE020)
+# DesignCraft marks embedded objects in story text with these characters. Others from the same
+# private range (page numbers, indents, icon glyphs) are plain text that a new text can repeat.
+EMBEDDED = {
+    "\ue009": "a table",
+    "\ue00a": "a footnote",
+    "\ue00b": "a cross-reference target",
+    "\ue00c": "a cross-reference",
+    "\ue00d": "an index entry",
+    "\ue00e": "an anchored object",
+    "\ue00f": "an endnote",
+    "\ue010": "a note",
+}
+
+
+def has_notes(path: Path) -> bool:
+    """Look for editorial notes in IDML stories; DesignCraft drops them when it opens the file."""
+    if not is_zipfile(path):
+        return False
+    with ZipFile(path) as package:
+        stories = [name for name in package.namelist() if name.startswith("Stories/")]
+        return any(re.search(rb"<Note[\s>]", package.read(name)) for name in stories)
 
 
 def flatten(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -126,11 +147,13 @@ class DesigncraftEngine(CliEngine):
             raise EngineFailed(f"{self.name}: no text frame {frame} in {src}")
         query = "story.get=" + json.dumps({"story": story})
         current = json.loads(self.call(["run", "--in", src, "--cmd", query]))["text"]
-        if any(ord(character) in EMBEDDED for character in current):
+        if held := [name for character, name in EMBEDDED.items() if character in current]:
             raise UnsupportedRoute(
-                f"{self.name}: frame {frame} holds a table, footnote or anchored object, "
-                "which replacing the text would delete"
+                f"{self.name}: the text of frame {frame} holds {', '.join(held)}, "
+                "which replacing it would delete"
             )
+        if src.suffix.lower() == ".idml" and has_notes(src):
+            report.losses.append(Loss("unsupported", "the document's editorial notes are dropped"))
         report.losses.append(Loss("effects", "new text takes the format of the old first run"))
         if sum(item.get("story") == story for item in items) > 1:
             report.losses.append(Loss("layout", "the text of all linked frames was replaced"))

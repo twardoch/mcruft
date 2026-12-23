@@ -2,6 +2,7 @@
 """Check frame listing and text replacement without any product CLI."""
 
 import json
+import zipfile
 
 import mcruft
 import pytest
@@ -72,7 +73,7 @@ def test_set_text_when_text_frame_then_edits_a_derived_copy(page, tmp_path, save
 def test_set_text_when_engine_ignores_it_then_document_is_unchanged(page):
     before = dict(page.source)
     group, _ = page.load_frames()
-    with pytest.raises(EngineFailed, match="did not change"):
+    with pytest.raises(EngineFailed, match="does not hold the new text"):
         group.children[1].set_text("new")
     assert page.source == before and len(page._document.assets) == 1
 
@@ -225,7 +226,7 @@ def test_set_text_when_cleared_or_changed_outside_then_handled(page):
     group.children[0].set_text("")
     assert group.children[0].text == ""
     page._document.assets[page.source["asset"]].path.write_text("only one line")
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="frames changed since"):
         group.children[0].set_text("x")
 
 
@@ -237,7 +238,7 @@ def frames(*items):
     "after, message",
     [
         ([("1", "new"), ("2", "b")], None),
-        ([("1", "new\r\n"), ("2", "b")], "did not change"),
+        ([("1", "new\r\n"), ("2", "b")], "does not hold the new text"),
         ([("1", "new"), ("2", "new")], "also change the text of frame 2"),
         ([("2", "new"), ("3", "b")], "renumber"),
         ([("1", "new")], "renumber"),
@@ -272,7 +273,7 @@ def test_designcraft_when_text_holds_soft_return_then_json_stays_whole(
 
 def test_designcraft_set_text_when_text_embeds_objects_then_refused(calls, tmp_path, monkeypatch):
     monkeypatch.setitem(REPLIES, 'story.get={"story": 7}', json.dumps({"text": "a\ue00a"}))
-    with pytest.raises(UnsupportedRoute, match="anchored object"):
+    with pytest.raises(UnsupportedRoute, match="holds a footnote, which"):
         designcraft.run(
             "set_text",
             tmp_path / "a.idml",
@@ -282,3 +283,27 @@ def test_designcraft_set_text_when_text_embeds_objects_then_refused(calls, tmp_p
             frame="2",
             text="x",
         )
+
+
+def test_set_text_when_file_has_other_text_in_same_frames_then_refused(page):
+    group, _ = page.load_frames()
+    path = page._document.assets[page.source["asset"]].path
+    path.write_text(path.read_text().swapcase())
+    before = path.read_text()
+    with pytest.raises(ValueError, match="frames changed since"):
+        group.children[0].set_text("x")
+    assert path.read_text() == before
+
+
+@pytest.mark.parametrize("tag, losses", [("Note", ["unsupported"]), ("NotePreference", [])])
+def test_designcraft_set_text_when_idml_has_notes_then_reports_loss(
+    calls, tmp_path, monkeypatch, tag, losses
+):
+    monkeypatch.setitem(REPLIES, 'story.get={"story": 7}', json.dumps({"text": "Page \ue000"}))
+    source = tmp_path / "a.idml"
+    with zipfile.ZipFile(source, "w") as package:
+        package.writestr("Stories/Story_1.xml", f'<Story><{tag} UserName="u"/></Story>')
+    report = designcraft.run(
+        "set_text", source, tmp_path / "b.idml", policy="editable", page=1, frame="2", text="x"
+    )
+    assert [loss.kind for loss in report.losses if loss.kind == "unsupported"] == losses
