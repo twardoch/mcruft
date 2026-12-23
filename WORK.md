@@ -17,5 +17,5 @@ Done:
 Results: all gates pass with 100% line and branch coverage, with and without the product CLIs. DeckCraft,
 DesignCraft and VectorCraft adapters also pass against the older CLIs in the published bundles.
 
-Not released: nothing of this is on PyPI. `CHANGELOG.md` lists it under Unreleased; next steps are in
-`PLAN.md`.
+Released: v1.0.5 has everything above. The eight batch-2 adapters are on PyPI since v1.0.5 and part of
+the automatic release since v1.0.6. The bundled CLI wheels are at 1.0.1 (CLIs 0.20 to 0.26).

@@ -15,7 +15,7 @@ source lib/guard.sh && run_gates
 `run_gates` checks lint, formatting, strict types and the tests, which must cover every line
 and branch. Product tests use real CLIs when available and write into temporary directories;
 the same adapters are also tested against a fake CLI, so the gates pass without any.
-The core build makes six wheels and six sdists. Native and binary artifacts are separate;
+The core build makes fourteen wheels and fourteen sdists. Native and binary artifacts are separate;
 they are not rebuilt by the Linux release workflow.
 
 ## Documentation
@@ -36,7 +36,7 @@ Pull requests build without publishing. Generated output is not the editing sour
 
 ## Releases
 
-The six pure-Python packages derive their version from Git tags through hatch-vcs.
+The fourteen pure-Python packages derive their version from Git tags through hatch-vcs.
 `./release.sh [patch|minor|major]` runs the gates, stamps the changelog and uses gitnextver to commit,
 tag and push. `./publish.sh [vX.Y.Z]` dispatches the release workflow, which creates the tag.
 Use one or the other: a pushed tag already publishes. Either tag runs `.github/workflows/release.yml`: gates, build, GitHub release, then PyPI

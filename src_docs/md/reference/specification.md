@@ -388,7 +388,7 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
 
 - **Distributions.**
 
-  - `mcruft` (pure). This is the metapackage: `mcruft[engines]` pulls in the five
+  - `mcruft` (pure). This is the metapackage: `mcruft[engines]` pulls in the thirteen
     `mcruft-<product>` packages, and `mcruft[mcp]` adds the MCP SDK.
   - `mcruft-<product>` (pure, `py3-none-any`), each with a `[bundled]` extra that pulls in
     `mcruft-<product>-bin`.
@@ -409,11 +409,7 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
   MCP and the PdfCraft native extension. The installer uses `--no-config` to bypass
   source-workspace exclusions for unpublished binary/native wheels.
 
-- **Unreleased adapters.** The FilmCraft, WordCraft, GridCraft, FigCraft, CADCraft, LightCraft,
-  EffectCraft and SoundCraft packages have no PyPI project yet. They install from the repository and
-  stay out of `build.sh` and the `engines` and `all` extras, which would otherwise not resolve.
-
-- **Release tooling.** Six pure-Python workspace packages share canonical `vMAJOR.MINOR.PATCH`
+- **Release tooling.** Fourteen pure-Python workspace packages share canonical `vMAJOR.MINOR.PATCH`
   tags and generated hatch-vcs version files. Clean-tree gates precede a changelog stamp and
   gitnextver commit/tag/push; the tag makes GitHub Actions build once and send the same
   files to the GitHub release and PyPI. Bundled CLI wheels
@@ -423,7 +419,7 @@ tools/bundle_cli.py              builds the mcruft-<product>-bin wheels
 - **Publication recovery.** `release.yml` can be dispatched again for an existing tag. It
   reuses the files of the existing GitHub release instead of rebuilding, and skips those
   PyPI already has, so an interrupted upload resumes with identical bytes. This covers releases that
-  hold only the six pure packages; v1.0.0 also carries binary wheels and is refused.
+  hold all fourteen pure packages, so v1.0.6 and later.
 
 ## 10. Out of scope for the MVP
 

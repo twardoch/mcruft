@@ -18,7 +18,7 @@ Python 3.12 or later, in a virtual environment:
 ```bash
 uv pip install mcruft                   # inspect and assemble PDFs; inspect PPTX/SVG/images
 uv pip install 'mcruft[libs]'           # add PDF/SVG rendering and PSD inspection
-uv pip install 'mcruft[engines]'        # five adapters; supply the product CLIs
+uv pip install 'mcruft[engines]'        # all adapters; supply the product CLIs
 uv pip install 'mcruft[all]'            # everything, including binaries (macOS arm64 only)
 ```
 
@@ -28,12 +28,12 @@ The five bundled CLI wheels and native PDF binding currently support **macOS arm
 provide compatible CLIs. Those product runtimes have not been tested here.
 No package downloads a product binary at runtime.
 
-Eight more adapters are not on PyPI yet and install from this repository: WordCraft (DOCX, ODT, RTF),
-GridCraft (XLSX), FigCraft (Figma, Penpot), CADCraft (DXF, DWG), LightCraft (raw, TIFF, WebP, AVIF),
-FilmCraft and EffectCraft (video) and SoundCraft (audio). For example:
+Eight more adapters use a CLI you install yourself: WordCraft (DOCX, ODT, RTF), GridCraft (XLSX),
+FigCraft (Figma, Penpot), CADCraft (DXF, DWG), LightCraft (raw, TIFF, WebP, AVIF), FilmCraft and
+EffectCraft (video) and SoundCraft (audio). `mcruft[engines]` includes them; to add just one:
 
 ```bash
-uv pip install "mcruft-wordcraft @ git+https://github.com/twardoch/mcruft#subdirectory=packages/mcruft_wordcraft"
+uv pip install mcruft-wordcraft
 ```
 
 ## Assemble a document
@@ -114,7 +114,7 @@ source lib/guard.sh && run_gates   # lint, format, types, tests with 100% covera
 ```
 
 `./install.sh` installs local engines and extras; it can use wheels in `dist/`.
-`./build.sh` builds the six pure-Python packages that are on PyPI. The native binding and licensed
+`./build.sh` builds the fourteen pure-Python packages that are on PyPI. The native binding and licensed
 CLI bundles have separate builders. See the
 [development guide](https://code.twardoch.com/mcruft/development/).
 
@@ -122,7 +122,7 @@ Documentation source is `src_docs/md`, configured by `src_docs/mkdocs.yml`.
 Pushes to main build ProperDocs + MaterialX into `docs/` and deploy GitHub Pages.
 Release tags use hatch-vcs. `./release.sh [patch|minor|major]` stamps the changelog and
 pushes a tag; `./publish.sh [vX.Y.Z]` asks the release workflow to create it. Either way
-GitHub Actions builds the six packages, cuts the GitHub release and publishes to PyPI
+GitHub Actions builds the fourteen packages, cuts the GitHub release and publishes to PyPI
 through trusted publishing (no token). `./publish-binary.sh <package>` releases a
 `-bin` or native wheel built on this Mac.
 

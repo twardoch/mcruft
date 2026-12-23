@@ -6,6 +6,10 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+- Release the WordCraft, GridCraft, FigCraft, CADCraft, LightCraft, FilmCraft, EffectCraft and
+  SoundCraft adapters on PyPI with the core; `mcruft[engines]` and `mcruft[all]` include them.
+- Publish bundled CLI wheels 1.0.1 with current CLIs (0.20 to 0.26) and all licence notices.
+
 ## v1.0.5 (2026-12-23)
 
 - Add `frame.set_image()`: replace the picture in a PPTX, DeckCraft, IDML or DesignCraft frame, for

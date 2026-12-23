@@ -19,7 +19,7 @@ with pypdf. It needs no product CLI for those operations.
 | Install                       | Adds                                                        | Platform                            |
 | ----------------------------- | ----------------------------------------------------------- | ----------------------------------- |
 | `mcruft[libs]`                | PDF rendering, SVG rendering, PSD inspection                | Depends on library wheels           |
-| `mcruft[engines]`             | All five product adapters, without binaries                 | Supply compatible CLIs              |
+| `mcruft[engines]`             | All thirteen product adapters, without binaries             | Supply compatible CLIs              |
 | `mcruft[mcp]`                 | Python MCP SDK                                              | Requires a product CLI for sessions |
 | `mcruft[all]`                 | All adapters, libraries, MCP, five CLIs, native PDF binding | macOS arm64                         |
 | `mcruft-vectorcraft[bundled]` | One adapter with its CLI                                    | macOS arm64                         |

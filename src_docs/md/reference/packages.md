@@ -17,17 +17,16 @@ The core and adapters require Python 3.12+. Bundles/native wheels target macOS a
 | [mcruft-photocraft](https://pypi.org/project/mcruft-photocraft/)           | PNG/JPEG/PSD/pcraft conversion                          | PhotoCraft CLI; `bundled`, `all`                     |
 | [mcruft-pdfcraft](https://pypi.org/project/mcruft-pdfcraft/)               | PDF rendering/extraction; native engine registration    | PdfCraft CLI; `bundled`, `native`, `all`             |
 | [mcruft-designcraft](https://pypi.org/project/mcruft-designcraft/)         | IDML/designcraft export                                 | DesignCraft CLI; `bundled`, `all`                    |
-| [mcruft-vectorcraft-bin](https://pypi.org/project/mcruft-vectorcraft-bin/) | Bundled VectorCraft CLI                                 | Upstream 0.16.0; `all`                               |
-| [mcruft-deckcraft-bin](https://pypi.org/project/mcruft-deckcraft-bin/)     | Bundled DeckCraft CLI                                   | Upstream 0.10.0; `all`                               |
-| [mcruft-photocraft-bin](https://pypi.org/project/mcruft-photocraft-bin/)   | Bundled PhotoCraft CLI                                  | Upstream 0.15.1; `all`                               |
-| [mcruft-pdfcraft-bin](https://pypi.org/project/mcruft-pdfcraft-bin/)       | Bundled PdfCraft CLI                                    | Upstream 0.13.0; `all`                               |
-| [mcruft-designcraft-bin](https://pypi.org/project/mcruft-designcraft-bin/) | Bundled DesignCraft CLI                                 | Upstream 0.12.0; `all`                               |
+| [mcruft-vectorcraft-bin](https://pypi.org/project/mcruft-vectorcraft-bin/) | Bundled VectorCraft CLI                                 | Upstream 0.26.0; `all`                               |
+| [mcruft-deckcraft-bin](https://pypi.org/project/mcruft-deckcraft-bin/)     | Bundled DeckCraft CLI                                   | Upstream 0.20.0; `all`                               |
+| [mcruft-photocraft-bin](https://pypi.org/project/mcruft-photocraft-bin/)   | Bundled PhotoCraft CLI                                  | Upstream 0.24.6; `all`                               |
+| [mcruft-pdfcraft-bin](https://pypi.org/project/mcruft-pdfcraft-bin/)       | Bundled PdfCraft CLI                                    | Upstream 0.23.2; `all`                               |
+| [mcruft-designcraft-bin](https://pypi.org/project/mcruft-designcraft-bin/) | Bundled DesignCraft CLI                                 | Upstream 0.22.0; `all`                               |
 | [mcruft-pdfcraft-native](https://pypi.org/project/mcruft-pdfcraft-native/) | PyO3 PDF page count, extraction and combination         | CPython 3.12+ abi3; `all`                            |
 
-## Adapters without a PyPI project
+## Adapters without a bundled CLI
 
-These install from the repository, for example
-`uv pip install "mcruft-wordcraft @ git+https://github.com/twardoch/mcruft#subdirectory=packages/mcruft_wordcraft"`.
+Install one by name, for example `uv pip install mcruft-wordcraft`, or all with `mcruft[engines]`.
 Each needs its product CLI. PNG pages also need `mcruft[pdf]`.
 
 | Distribution         | Reads                               | Tested with CLI |

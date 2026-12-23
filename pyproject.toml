@@ -21,6 +21,14 @@ all = [
   "mcruft-photocraft[all]",
   "mcruft-pdfcraft[all]",
   "mcruft-designcraft[all]",
+  "mcruft-wordcraft",
+  "mcruft-gridcraft",
+  "mcruft-figcraft",
+  "mcruft-cadcraft",
+  "mcruft-lightcraft",
+  "mcruft-filmcraft",
+  "mcruft-effectcraft",
+  "mcruft-soundcraft",
 ]
 mcp = ["mcp"]
 pdf = ["pypdfium2"]
@@ -33,6 +41,14 @@ engines = [
   "mcruft-photocraft",
   "mcruft-pdfcraft",
   "mcruft-designcraft",
+  "mcruft-wordcraft",
+  "mcruft-gridcraft",
+  "mcruft-figcraft",
+  "mcruft-cadcraft",
+  "mcruft-lightcraft",
+  "mcruft-filmcraft",
+  "mcruft-effectcraft",
+  "mcruft-soundcraft",
 ]
 
 [tool.uv.sources]
@@ -41,6 +57,14 @@ mcruft-deckcraft = { workspace = true }
 mcruft-photocraft = { workspace = true }
 mcruft-pdfcraft = { workspace = true }
 mcruft-designcraft = { workspace = true }
+mcruft-wordcraft = { workspace = true }
+mcruft-gridcraft = { workspace = true }
+mcruft-figcraft = { workspace = true }
+mcruft-cadcraft = { workspace = true }
+mcruft-lightcraft = { workspace = true }
+mcruft-filmcraft = { workspace = true }
+mcruft-effectcraft = { workspace = true }
+mcruft-soundcraft = { workspace = true }
 
 [project.entry-points."mcruft.engines"]
 lib = "mcruft.engines.lib:engine"
