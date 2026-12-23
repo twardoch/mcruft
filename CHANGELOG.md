@@ -6,6 +6,8 @@ this_file: CHANGELOG.md
 
 ## Unreleased
 
+## v1.0.5 (2026-12-23)
+
 - Add `frame.set_image()`: replace the picture in a PPTX, DeckCraft, IDML or DesignCraft frame, for
   example with a retouched copy.
 - `publish-binary.sh` bundles the signed upstream release instead of the installed CLI, adds every
